@@ -8,6 +8,7 @@ import 'journeys_page.dart';
 import 'partners_page.dart';
 import 'rates_page.dart';
 import 'rides_page.dart';
+import 'wallet_page.dart';
 
 class AdminApp extends StatelessWidget {
   const AdminApp({super.key, required this.api, this.openUrl = openInBrowser, this.now, this.pickDate = pickInvoiceEnd});
@@ -106,6 +107,7 @@ class _AdminShellState extends State<AdminShell> {
               NavigationRailDestination(icon: Icon(Icons.fact_check_outlined), label: Text('Partners')),
               NavigationRailDestination(icon: Icon(Icons.auto_awesome_outlined), label: Text('Journeys')),
               NavigationRailDestination(icon: Icon(Icons.business_outlined), label: Text('Business')),
+              NavigationRailDestination(icon: Icon(Icons.account_balance_wallet_outlined), label: Text('Wallets')),
             ],
           ),
           const VerticalDivider(width: 1),
@@ -115,7 +117,8 @@ class _AdminShellState extends State<AdminShell> {
             2 => const RatesPage(),
             3 => PartnersPage(openUrl: widget.openUrl),
             4 => JourneysPage(now: widget.now),
-            _ => BusinessPage(now: widget.now, pickDate: widget.pickDate),
+            5 => BusinessPage(now: widget.now, pickDate: widget.pickDate),
+            _ => const WalletPage(),
           }),
         ]),
       );

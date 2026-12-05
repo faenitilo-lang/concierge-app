@@ -42,7 +42,8 @@ Supabase the migrations rely on from `tool/supabase_shim.sql`, applies every mig
 2. Apply `supabase/migrations/*.sql` in order (`supabase db push`, or paste into the SQL editor).
 3. The migrations create the private storage bucket `partner-documents` (JPG, PNG, PDF up to 10 MB) and its policies;
    check it exists under Storage after applying them.
-4. Schedule `select public.dispatch_tick();` every minute (Database > Cron) so unanswered offers move on.
+4. Schedule `select public.dispatch_tick();` every minute (Database > Cron) so unanswered offers move on, and
+   `select public.wallet_tick();` every hour so plan months start and weekly schedules book the week ahead.
 5. Make the first admin in the SQL editor: `update public.profiles set role = 'admin' where id = '<user id>';`
 6. Run an app with `--dart-define=SUPABASE_URL=https://<ref>.supabase.co --dart-define=SUPABASE_ANON_KEY=<anon key>`.
    Only the anon key ever goes in an app.
@@ -63,3 +64,11 @@ Supabase the migrations rely on from `tool/supabase_shim.sql`, applies every mig
   accountant before the first real invoice.
 - **The HST shown while the desk writes a quote** is a preview at 13%; the database adds the real tax line from its
   settings when the quote is sent.
+- **Monthly plans** are paid outside the app (transfer or cheque) and the desk marks each month paid with its reference;
+  only then does the month's credit reach the wallet. A month still unpaid when the next one begins is voided and the
+  plan ends. No card is charged (Stripe replaces this, phase 1+).
+- **Wallet credit** pays part or all of a ride's recorded price; nothing is charged for the rest yet. Points are earned
+  on completed personal rides and journeys (not on business-account ones), on the fare before tax less credit used.
+  The earning and redemption rates (1 point per dollar; 500 points for CA$25) are sample settings in `app_settings`.
+- **Weekly schedules** book each ride a week ahead through the hourly `wallet_tick`; a ride whose price went up is
+  skipped, with the reason, until the customer accepts the new price.

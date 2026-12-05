@@ -85,7 +85,7 @@ void main() {
     await choose(t, 'pickup', 'Yorkville Avenue');
     await choose(t, 'dropoff', 'Toronto Pearson, Terminal 3');
     await tapKey(t, 'see-price');
-    expect(api.calls.last, 'quote black_suv trip now');
+    expect(api.calls.lastWhere((c) => c.startsWith('quote')), 'quote black_suv trip now');
     expect(find.text('CA\$113.00'), findsOneWidget);
     expect(find.textContaining('estimated'), findsWidgets);
     expect(find.byKey(const Key('cancel-terms')), findsOneWidget);
@@ -114,7 +114,7 @@ void main() {
     await tapKey(t, 'car-executive');
     expect(find.byKey(const Key('book')), findsNothing, reason: 'the price shown was for another car');
     await tapKey(t, 'see-price');
-    expect(api.calls.last, 'quote executive trip now');
+    expect(api.calls.lastWhere((c) => c.startsWith('quote')), 'quote executive trip now');
     await tapKey(t, 'book');
     expect(api.calls.last.split(' ')[1], isNot(firstKey));
   });

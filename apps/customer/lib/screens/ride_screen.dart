@@ -108,6 +108,17 @@ class _RideScreenState extends State<RideScreen> {
                 const SizedBox(height: 20),
                 const Eyebrow('Price'),
                 PriceLines(lines: r.lines, total: r.summary.total),
+                if (r.creditUsed > 0) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    r.summary.status == RideStatus.cancelled || r.summary.status == RideStatus.noDriver
+                        ? 'Wallet credit used: ${formatCad(r.creditUsed)}. It went back to your wallet, less any '
+                            'cancellation fee.'
+                        : 'Wallet credit used: ${formatCad(r.creditUsed)}. To pay: '
+                            '${formatCad(r.summary.total - r.creditUsed)}.',
+                    key: const Key('ride-credit'),
+                  ),
+                ],
                 if (r.summary.status == RideStatus.cancelled) ...[
                   const SizedBox(height: 10),
                   Text((r.summary.cancellationCharged ?? 0) == 0

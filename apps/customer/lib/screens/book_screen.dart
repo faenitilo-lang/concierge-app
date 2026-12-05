@@ -31,6 +31,15 @@ class _BookScreenState extends State<BookScreen> {
   List<BusinessAccountSummary> _accounts = const [];
   bool _accountsAsked = false;
 
+  /// What the wallet held when the ride was priced (0 when it could not be read: credit is then not offered).
+  Minor _walletCredit = 0;
+  bool _useCredit = false;
+
+  /// The credit this booking would use: all of the wallet up to the price, never on a business account.
+  Minor get _credit => _useCredit && _quote != null
+      ? creditFor(_walletCredit, _quote!.total, businessAccount: _draft.businessAccountId != null)
+      : 0;
+
   DateTime _now() => (widget.now ?? DateTime.now)();
 
   @override
@@ -79,6 +88,7 @@ class _BookScreenState extends State<BookScreen> {
     final api = ApiScope.of(context);
     try {
       final q = await api.quote(_draft);
+      if (q.bookable && _draft.businessAccountId == null) await _readWallet(api);
       if (!mounted) return;
       setState(() {
         if (q.bookable) {
@@ -94,6 +104,16 @@ class _BookScreenState extends State<BookScreen> {
     }
   }
 
+  /// Only to offer credit: if it cannot be read, the ride is booked without it, which is always possible.
+  Future<void> _readWallet(ConciergeApi api) async {
+    try {
+      final w = await api.myWallet();
+      _walletCredit = w.credit;
+    } on ApiException {
+      _walletCredit = 0;
+    }
+  }
+
   Future<void> _book() async {
     final q = _quote;
     if (_busy || q == null) return;
@@ -102,22 +122,29 @@ class _BookScreenState extends State<BookScreen> {
       _error = null;
     });
     final api = ApiScope.of(context);
+    _draft.creditMinor = _credit;
     try {
       final r = await api.book(_draft, _key, q.total);
       if (!mounted) return;
       final booked = r.rideId;
       setState(() {
         _quote = null;
+        _useCredit = false;
+        _draft.creditMinor = 0;
         _key = const Uuid().v4();
       });
       widget.onBooked();
       await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RideScreen(rideId: booked)));
     } on ApiException catch (e) {
+      // The wallet changed since it was read: read it again, so the credit shown is what it holds now.
+      final walletChanged = e.message.startsWith('Your wallet has');
+      if (walletChanged) await _readWallet(api);
       if (!mounted) return;
       setState(() {
         _error = e.message;
         // A changed price must be seen again before booking; the same key stays for a retry of the same price.
         if (e.message.startsWith('The price has changed')) _quote = null;
+        if (walletChanged) _key = const Uuid().v4();
       });
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -241,18 +268,35 @@ class _BookScreenState extends State<BookScreen> {
           FilledButton(key: const Key('see-price'), onPressed: _busy ? null : _price,
               child: Text(_busy ? 'Pricing…' : 'See the price'))
         else
-          _QuoteCard(quote: _quote!, busy: _busy, onBook: _book, now: _now()),
+          _QuoteCard(
+            quote: _quote!,
+            busy: _busy,
+            onBook: _book,
+            now: _now(),
+            walletCredit: d.businessAccountId == null ? _walletCredit : 0,
+            credit: _credit,
+            onUseCredit: (v) => setState(() {
+              _useCredit = v;
+              _error = null;
+              _key = const Uuid().v4();
+            }),
+          ),
       ]),
     );
   }
 }
 
 class _QuoteCard extends StatelessWidget {
-  const _QuoteCard({required this.quote, required this.busy, required this.onBook, required this.now});
+  const _QuoteCard({required this.quote, required this.busy, required this.onBook, required this.now,
+      required this.walletCredit, required this.credit, required this.onUseCredit});
   final Quote quote;
   final bool busy;
   final VoidCallback onBook;
   final DateTime now;
+
+  /// What the wallet holds (0: credit is not offered), and how much of it this booking uses.
+  final Minor walletCredit, credit;
+  final ValueChanged<bool> onUseCredit;
   @override
   Widget build(BuildContext context) => Card(
         child: Padding(
@@ -263,6 +307,20 @@ class _QuoteCard extends StatelessWidget {
               const SizedBox(height: 12),
             ],
             PriceLines(lines: quote.lines, total: quote.total),
+            if (walletCredit > 0) ...[
+              SwitchListTile(
+                key: const Key('use-credit'),
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Use wallet credit'),
+                subtitle: Text('${formatCad(walletCredit)} in your wallet'),
+                value: credit > 0,
+                onChanged: busy ? null : onUseCredit,
+              ),
+              if (credit > 0) ...[
+                _Line('Wallet credit', '-${formatCad(credit)}'),
+                _Line('To pay', formatCad(quote.total - credit), key: const Key('to-pay'), bold: true),
+              ],
+            ],
             const SizedBox(height: 14),
             Text(quote.cancelFeeMinor == 0
                 ? 'Free cancellation.'
@@ -274,9 +332,27 @@ class _QuoteCard extends StatelessWidget {
                 'yet: booking records the price and nothing is charged.'),
             const SizedBox(height: 16),
             FilledButton(key: const Key('book'), onPressed: busy ? null : onBook,
-                child: Text(busy ? 'Booking…' : 'Book · ${formatCad(quote.total)}')),
+                child: Text(busy
+                    ? 'Booking…'
+                    : credit > 0
+                        ? 'Book · ${formatCad(quote.total - credit)} to pay'
+                        : 'Book · ${formatCad(quote.total)}')),
           ]),
         ),
+      );
+}
+
+class _Line extends StatelessWidget {
+  const _Line(this.label, this.amount, {super.key, this.bold = false});
+  final String label, amount;
+  final bool bold;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(children: [
+          Expanded(child: Text(label, style: TextStyle(color: bold ? null : Palette.muted))),
+          Text(amount, style: TextStyle(fontWeight: bold ? FontWeight.w600 : null)),
+        ]),
       );
 }
 

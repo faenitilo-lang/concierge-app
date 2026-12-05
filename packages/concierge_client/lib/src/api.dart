@@ -140,4 +140,35 @@ abstract class ConciergeApi {
   Future<String> adminIssueInvoice(String accountId, DateTime periodEnd);
   Future<void> adminMarkInvoicePaid(String invoiceId, String reference);
   Future<void> adminVoidInvoice(String invoiceId, String reason);
+
+  // Wallet: points, credit, plans.
+  Future<Wallet> myWallet();
+
+  /// [key] is kept across retries, so a lost answer sent again is one redemption.
+  Future<({bool already, Minor value})> redeemPoints(int points, String key);
+
+  /// Returns whether it was already chosen (the same plan, the same day).
+  Future<bool> subscribePlan(String planId, Minor expectedTotal);
+
+  /// Returns how many unpaid months were voided.
+  Future<int> cancelPlan();
+
+  // Weekly schedules.
+  Future<({String id, bool already, int booked})> saveSchedule(ScheduleDraft draft, String key, Minor expectedTotal);
+  Future<List<Schedule>> mySchedules();
+  Future<({int booked, int ridesAhead})> setScheduleStatus(String scheduleId, ScheduleStatus status);
+
+  /// Accepts today's price; returns how many skipped rides were booked.
+  Future<int> repriceSchedule(String scheduleId, Minor expectedTotal);
+
+  // The desk: plans, plan months, credit.
+  Future<List<PlanOffer>> adminPlans();
+
+  /// Returns the plan's id.
+  Future<String> adminSavePlan(Map<String, Object?> plan);
+  Future<List<PlanPeriod>> adminPlanPeriods({bool dueOnly = true});
+  Future<void> adminMarkPeriodPaid(String periodId, String reference);
+  Future<void> adminVoidPeriod(String periodId, String reason);
+  Future<void> adminGrantCredit(String userId, Minor amount, String note, {int validDays = 365});
+  Future<Wallet> adminWallet(String userId);
 }

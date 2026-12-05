@@ -76,7 +76,10 @@ class FakeApi implements ConciergeApi {
 
   @override
   Future<({String rideId, bool already})> book(BookingDraft draft, String key, Minor expectedTotal) async {
-    calls.add('book $key $expectedTotal${draft.businessAccountId == null ? '' : ' on ${draft.businessAccountId}'}');
+    calls.add(
+      'book $key $expectedTotal${draft.businessAccountId == null ? '' : ' on ${draft.businessAccountId}'}'
+      '${draft.creditMinor > 0 ? ' credit=${draft.creditMinor}' : ''}',
+    );
     final e = bookError;
     if (e != null) {
       bookError = null;
@@ -536,7 +539,314 @@ class FakeApi implements ConciergeApi {
     calls.add('adminVoidInvoice $invoiceId $reason');
     _maybeThrow();
   }
+
+  // Wallet. [wallet] is what my_wallet answers; redeeming and plans change it the way the database would.
+  Wallet wallet = fakeWallet();
+  final redeemKeys = <String>{};
+
+  @override
+  Future<Wallet> myWallet() async {
+    calls.add('myWallet');
+    _maybeThrow();
+    return wallet;
+  }
+
+  @override
+  Future<({bool already, Minor value})> redeemPoints(int points, String key) async {
+    calls.add('redeemPoints $points $key');
+    _maybeThrow();
+    if (redeemKeys.contains(key)) return (already: true, value: 0);
+    final problem = redeemProblem(points, wallet);
+    if (problem != null) throw ApiException(problem);
+    redeemKeys.add(key);
+    final value = wallet.valueOf(points);
+    wallet = _withWallet(points: wallet.points - points, credit: wallet.credit + value, lots: [
+      ...wallet.credits,
+      CreditLot(id: 'lot-${redeemKeys.length}', source: 'points', amount: value, remaining: value,
+          createdAt: DateTime.now().toUtc()),
+    ]);
+    return (already: false, value: value);
+  }
+
+  @override
+  Future<bool> subscribePlan(String planId, Minor expectedTotal) async {
+    calls.add('subscribePlan $planId $expectedTotal');
+    _maybeThrow();
+    if (wallet.plan?.active ?? false) {
+      if (wallet.plan!.plan.id == planId) return true;
+      throw const ApiException('You already have a plan. End it before choosing another.');
+    }
+    final plan = wallet.plans.where((p) => p.id == planId).firstOrNull;
+    if (plan == null) throw const ApiException('This plan is not offered any more.');
+    if (plan.total != expectedTotal) {
+      throw ApiException('The plan is now ${formatCad(plan.total)} a month. Check it and try again.');
+    }
+    final today = TorontoTime.today();
+    wallet = _withWallet(plan: Subscription(id: 'sub-1', active: true, startedOn: today, plan: plan, periods: [
+      PlanPeriod(id: 'month-1', start: today, end: DateTime(today.year, today.month + 1, today.day - 1),
+          price: plan.price, tax: plan.tax, total: plan.total, credit: plan.credit, status: PeriodStatus.due),
+    ]));
+    return false;
+  }
+
+  @override
+  Future<int> cancelPlan() async {
+    calls.add('cancelPlan');
+    _maybeThrow();
+    final sub = wallet.plan;
+    if (sub == null || !sub.active) return 0;
+    final due = sub.periods.where((p) => p.status == PeriodStatus.due).length;
+    wallet = _withWallet(plan: Subscription(id: sub.id, active: false, startedOn: sub.startedOn, plan: sub.plan,
+        periods: sub.periods, cancelledReason: 'customer'));
+    return due;
+  }
+
+  Wallet _withWallet({int? points, Minor? credit, List<CreditLot>? lots, Subscription? plan}) => Wallet(
+    points: points ?? wallet.points,
+    pointsPerDollar: wallet.pointsPerDollar,
+    pointsMultiplier: wallet.pointsMultiplier,
+    redeemBlock: wallet.redeemBlock,
+    redeemValue: wallet.redeemValue,
+    credit: credit ?? wallet.credit,
+    credits: lots ?? wallet.credits,
+    activity: wallet.activity,
+    plans: wallet.plans,
+    plan: plan ?? wallet.plan,
+  );
+
+  // Weekly schedules. [schedules] is what my_schedules answers.
+  final schedules = <Schedule>[];
+  final scheduleKeys = <String>[];
+  int scheduleBooks = 5;
+  Minor repriceTotal = 0;
+
+  @override
+  Future<({String id, bool already, int booked})> saveSchedule(ScheduleDraft draft, String key, Minor expectedTotal) async {
+    final j = draft.toJson();
+    calls.add(
+      'saveSchedule $key $expectedTotal ${j['weekdays']} ${j['time']} ${j['starts_on']}'
+      '${j['ends_on'] == null ? '' : '-${j['ends_on']}'}${j['use_credit'] == true ? ' credit' : ''}'
+      '${j['business_account'] == null ? '' : ' on ${j['business_account']}'}',
+    );
+    _maybeThrow();
+    if (scheduleKeys.contains(key)) return (id: 'sched-${scheduleKeys.indexOf(key) + 1}', already: true, booked: 0);
+    scheduleKeys.add(key);
+    return (id: 'sched-${scheduleKeys.length}', already: false, booked: scheduleBooks);
+  }
+
+  @override
+  Future<List<Schedule>> mySchedules() async {
+    calls.add('mySchedules');
+    _maybeThrow();
+    return List.of(schedules);
+  }
+
+  @override
+  Future<({int booked, int ridesAhead})> setScheduleStatus(String scheduleId, ScheduleStatus status) async {
+    calls.add('setScheduleStatus $scheduleId ${status.db}');
+    _maybeThrow();
+    final i = schedules.indexWhere((s) => s.id == scheduleId);
+    if (i < 0) throw const ApiException('This schedule was not found.');
+    final old = schedules[i];
+    if (old.status == ScheduleStatus.ended && status != ScheduleStatus.ended) {
+      throw const ApiException('This schedule has ended. Set up a new one.');
+    }
+    schedules[i] = Schedule.fromJson(fakeScheduleRow(id: old.id, status: status.db))!;
+    final ahead = old.occurrences.where((o) => o.booked).length;
+    return (booked: status == ScheduleStatus.active && old.status != status ? 2 : 0, ridesAhead: ahead);
+  }
+
+  @override
+  Future<int> repriceSchedule(String scheduleId, Minor expectedTotal) async {
+    calls.add('repriceSchedule $scheduleId $expectedTotal');
+    _maybeThrow();
+    if (repriceTotal != expectedTotal) {
+      throw ApiException('The price has changed to ${formatCad(repriceTotal)}. Check it and try again.');
+    }
+    return 1;
+  }
+
+  // The desk: plans, months, credit.
+  final deskPlans = <PlanOffer>[];
+  final deskPeriods = <PlanPeriod>[];
+  final wallets = <String, Wallet>{};
+
+  @override
+  Future<List<PlanOffer>> adminPlans() async {
+    calls.add('adminPlans');
+    _maybeThrow();
+    return List.of(deskPlans);
+  }
+
+  @override
+  Future<String> adminSavePlan(Map<String, Object?> plan) async {
+    calls.add('adminSavePlan ${[for (final e in plan.entries) '${e.key}=${e.value}'].join(' ')}');
+    _maybeThrow();
+    final name = '${plan['name'] ?? ''}'.trim();
+    if (name.length < 2 || name.length > 60) throw const ApiException('Name the plan (2 to 60 characters).');
+    if (deskPlans.any((p) => p.name.toLowerCase() == name.toLowerCase() && p.id != plan['id'])) {
+      throw const ApiException('Another plan has that name.');
+    }
+    return (plan['id'] as String?) ?? 'plan-new';
+  }
+
+  @override
+  Future<List<PlanPeriod>> adminPlanPeriods({bool dueOnly = true}) async {
+    calls.add('adminPlanPeriods $dueOnly');
+    _maybeThrow();
+    return [for (final p in deskPeriods) if (!dueOnly || p.status == PeriodStatus.due) p];
+  }
+
+  @override
+  Future<void> adminMarkPeriodPaid(String periodId, String reference) async {
+    calls.add('adminMarkPeriodPaid $periodId $reference');
+    _maybeThrow();
+    if (reference.trim().length < 2) {
+      throw const ApiException('Enter the payment reference (transfer, cheque or receipt number).');
+    }
+  }
+
+  @override
+  Future<void> adminVoidPeriod(String periodId, String reason) async {
+    calls.add('adminVoidPeriod $periodId $reason');
+    _maybeThrow();
+    if (reason.trim().length < 3) throw const ApiException('Say why it is void.');
+  }
+
+  @override
+  Future<void> adminGrantCredit(String userId, Minor amount, String note, {int validDays = 365}) async {
+    calls.add('adminGrantCredit $userId $amount ${validDays}d $note');
+    _maybeThrow();
+    if (amount < 100 || amount > 10000000) throw const ApiException('Credit must be between \$1 and \$100,000.');
+    if (note.trim().length < 3) throw const ApiException('Say what the credit is for (the customer sees this).');
+  }
+
+  @override
+  Future<Wallet> adminWallet(String userId) async {
+    calls.add('adminWallet $userId');
+    _maybeThrow();
+    final w = wallets[userId];
+    if (w == null) throw const ApiException('That person was not found.');
+    return w;
+  }
 }
+
+/// A `plan_json` answer (the desk's has subscribers).
+Map<String, Object?> fakePlanRow({
+  String id = 'plan-1',
+  String name = 'Signature',
+  Minor price = 50000,
+  Minor credit = 60000,
+  int days = 60,
+  int multiplier = 2,
+  bool active = true,
+  int? subscribers,
+}) => {
+  'id': id,
+  'name': name,
+  'description': 'Rides every month, for less.',
+  'price_minor': price,
+  'tax_minor': taxOn(price, 1300),
+  'total_minor': price + taxOn(price, 1300),
+  'credit_minor': credit,
+  'credit_valid_days': days,
+  'points_multiplier': multiplier,
+  'active': active,
+  'subscribers': ?subscribers,
+};
+
+/// A `period_json` answer, with what the desk also reads.
+Map<String, Object?> fakePeriodRow({String id = 'month-1', String status = 'due', String? customer = 'Avery Lane'}) => {
+  'id': id,
+  'period_start': '2026-12-05',
+  'period_end': '2027-01-04',
+  'price_minor': 50000,
+  'tax_minor': 6500,
+  'total_minor': 56500,
+  'credit_minor': 60000,
+  'status': status,
+  'paid_reference': status == 'paid' ? 'E-TRANSFER 4411' : null,
+  'void_reason': status == 'void' ? 'Not paid before the next month began.' : null,
+  'plan_name': 'Signature',
+  'customer_name': customer,
+  'customer_email': 'avery@example.com',
+  'subscription_status': 'active',
+};
+
+/// A `my_wallet` answer: 1,250 points and CA$75.00 of credit in two lots, one plan offered.
+Wallet fakeWallet({int points = 1250, Object? plan, List<Map<String, Object?>>? plans}) => Wallet.fromJson({
+  'points': points,
+  'points_per_dollar': 1,
+  'points_multiplier': 1,
+  'redeem_block': 500,
+  'redeem_value_minor': 2500,
+  'credit_minor': 7500,
+  'credits': [
+    {
+      'id': 'lot-a',
+      'source': 'points',
+      'amount_minor': 5000,
+      'remaining_minor': 5000,
+      'expires_at': '2027-12-06T05:00:00Z',
+      'note': null,
+      'created_at': '2026-12-05T20:00:00Z',
+    },
+    {
+      'id': 'lot-b',
+      'source': 'desk',
+      'amount_minor': 3000,
+      'remaining_minor': 2500,
+      'expires_at': null,
+      'note': 'Sorry about the wait on Friday.',
+      'created_at': '2026-12-01T20:00:00Z',
+    },
+  ],
+  'activity': [
+    {'at': '2026-12-05T20:00:00Z', 'kind': 'credit', 'amount': 5000, 'label': 'From points'},
+    {'at': '2026-12-04T19:00:00Z', 'kind': 'credit', 'amount': -500, 'label': 'Ride on Dec 4'},
+    {'at': '2026-12-03T19:00:00Z', 'kind': 'points', 'amount': 120, 'label': 'Ride completed'},
+  ],
+  'plan': plan,
+  'plans': plans ?? [fakePlanRow()],
+})!;
+
+/// A `my_schedules` row: weekdays at 8:30 AM, Yorkville to Pearson, one ride booked and one skipped for price.
+Map<String, Object?> fakeScheduleRow({String id = 'sched-1', String status = 'active', bool priceWentUp = true}) => {
+  'id': id,
+  'status': status,
+  'request': {
+    'category': 'black_suv',
+    'kind': 'trip',
+    'pickup': {'label': 'Yorkville Avenue', 'address': '100 Yorkville Ave, Toronto, ON', 'lat': 43.6708, 'lng': -79.3935},
+    'dropoff': {'label': 'Toronto Pearson, Terminal 3', 'address': '6301 Silver Dart Dr', 'lat': 43.6813, 'lng': -79.6127},
+    'passengers': 1,
+    'bags': 1,
+  },
+  'weekdays': [1, 2, 3, 4, 5],
+  'time': '08:30',
+  'starts_on': '2026-12-07',
+  'ends_on': null,
+  'use_credit': true,
+  'agreed_total_minor': 11300,
+  'business_account': null,
+  'occurrences': [
+    {
+      'pickup_at': DateTime.now().toUtc().add(const Duration(days: 1)).toIso8601String(),
+      'status': 'booked',
+      'note': null,
+      'ride_id': 'ride-7',
+      'ride_status': 'searching',
+    },
+    if (priceWentUp)
+      {
+        'pickup_at': DateTime.now().toUtc().add(const Duration(days: 2)).toIso8601String(),
+        'status': 'skipped',
+        'note': 'The price went up to CA\$120.00. Open the schedule to accept it.',
+        'ride_id': null,
+        'ride_status': null,
+      },
+  ],
+};
 
 /// A quote shaped like `quote_ride`'s answer.
 Quote fakeQuote({Minor fare = 10000, List<String> errors = const []}) => Quote.fromJson({
@@ -573,7 +883,7 @@ RideSummary fakeRide({String id = 'ride-1', RideStatus status = RideStatus.accep
 
 /// A `ride_detail` answer.
 RideDetail fakeDetail({String id = 'ride-1', RideStatus status = RideStatus.accepted, String side = 'customer',
-        String? chauffeurName = 'Robin'}) =>
+        String? chauffeurName = 'Robin', Minor creditUsed = 0}) =>
     RideDetail.fromJson({
       'id': id,
       'side': side,
@@ -591,6 +901,7 @@ RideDetail fakeDetail({String id = 'ride-1', RideStatus status = RideStatus.acce
       ],
       'cancel_fee_minor': 2500,
       'free_cancel_minutes': 60,
+      'credit_used_minor': creditUsed,
       'chauffeur': chauffeurName == null ? null : {'name': chauffeurName},
       'vehicle': chauffeurName == null ? null : {'make': 'GMC', 'model': 'Yukon Denali', 'colour': 'Black', 'plate': 'WXYZ987'},
       'customer_first_name': side == 'customer' ? null : 'Avery',

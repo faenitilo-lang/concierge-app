@@ -419,4 +419,97 @@ class SupabaseConciergeApi implements ConciergeApi {
   @override
   Future<void> adminVoidInvoice(String invoiceId, String reason) => _call('void the invoice',
       () => client.rpc('admin_void_invoice', params: {'p_invoice': invoiceId, 'p_reason': reason}));
+
+  // Wallet.
+  static Wallet _wallet(Object? v, String what) {
+    final w = Wallet.fromJson(v);
+    if (w == null) throw ApiException('Could not $what. Try again.');
+    return w;
+  }
+
+  @override
+  Future<Wallet> myWallet() =>
+      _call('load your wallet', () async => _wallet(await client.rpc('my_wallet'), 'load your wallet'));
+
+  @override
+  Future<({bool already, Minor value})> redeemPoints(int points, String key) => _call('use your points', () async {
+        final r = await client.rpc('redeem_points', params: {'p_points': points, 'p_idempotency_key': key});
+        final m = r is Map ? r : const {};
+        return (already: m['already'] == true, value: m['value_minor'] is int ? m['value_minor'] as int : 0);
+      });
+
+  @override
+  Future<bool> subscribePlan(String planId, Minor expectedTotal) => _call('choose the plan', () async {
+        final r = await client.rpc('subscribe_plan', params: {'p_plan': planId, 'p_expected_total_minor': expectedTotal});
+        return r is Map && r['already'] == true;
+      });
+
+  @override
+  Future<int> cancelPlan() => _call('end the plan', () async {
+        final r = await client.rpc('cancel_plan');
+        return r is Map && r['months_voided'] is int ? r['months_voided'] as int : 0;
+      });
+
+  @override
+  Future<({String id, bool already, int booked})> saveSchedule(ScheduleDraft draft, String key, Minor expectedTotal) =>
+      _call('set up the schedule', () async {
+        final r = await client.rpc('save_schedule',
+            params: {'p': draft.toJson(), 'p_idempotency_key': key, 'p_expected_total_minor': expectedTotal});
+        final id = r is Map ? r['id'] : null;
+        if (id is! String) throw const ApiException('Could not set up the schedule. Try again.');
+        return (id: id, already: r['already'] == true, booked: r['booked'] is int ? r['booked'] as int : 0);
+      });
+
+  @override
+  Future<List<Schedule>> mySchedules() =>
+      _call('load your schedules', () async => Schedule.listFrom(await client.rpc('my_schedules')));
+
+  @override
+  Future<({int booked, int ridesAhead})> setScheduleStatus(String scheduleId, ScheduleStatus status) =>
+      _call('change the schedule', () async {
+        final r = await client.rpc('set_schedule_status', params: {'p_schedule': scheduleId, 'p_status': status.db});
+        final m = r is Map ? r : const {};
+        return (
+          booked: m['booked'] is int ? m['booked'] as int : 0,
+          ridesAhead: m['rides_ahead'] is int ? m['rides_ahead'] as int : 0,
+        );
+      });
+
+  @override
+  Future<int> repriceSchedule(String scheduleId, Minor expectedTotal) => _call('accept the new price', () async {
+        final r = await client.rpc('reprice_schedule',
+            params: {'p_schedule': scheduleId, 'p_expected_total_minor': expectedTotal});
+        return r is Map && r['booked'] is int ? r['booked'] as int : 0;
+      });
+
+  // The desk: plans, plan months, credit.
+  @override
+  Future<List<PlanOffer>> adminPlans() =>
+      _call('load the plans', () async => PlanOffer.listFrom(await client.rpc('admin_plans')));
+
+  @override
+  Future<String> adminSavePlan(Map<String, Object?> plan) =>
+      _call('save the plan', () async => (await client.rpc('admin_save_plan', params: {'p': plan})) as String);
+
+  @override
+  Future<List<PlanPeriod>> adminPlanPeriods({bool dueOnly = true}) => _call('load the plan months',
+      () async => PlanPeriod.listFrom(await client.rpc('admin_plan_periods', params: {'p_due_only': dueOnly})));
+
+  @override
+  Future<void> adminMarkPeriodPaid(String periodId, String reference) => _call('record the payment',
+      () => client.rpc('admin_mark_period_paid', params: {'p_period': periodId, 'p_reference': reference}));
+
+  @override
+  Future<void> adminVoidPeriod(String periodId, String reason) => _call('void the month',
+      () => client.rpc('admin_void_period', params: {'p_period': periodId, 'p_reason': reason}));
+
+  @override
+  Future<void> adminGrantCredit(String userId, Minor amount, String note, {int validDays = 365}) => _call(
+      'give the credit',
+      () => client.rpc('admin_grant_credit',
+          params: {'p_user': userId, 'p_amount_minor': amount, 'p_note': note, 'p_valid_days': validDays}));
+
+  @override
+  Future<Wallet> adminWallet(String userId) => _call('load the wallet',
+      () async => _wallet(await client.rpc('admin_wallet', params: {'p_user': userId}), 'load the wallet'));
 }

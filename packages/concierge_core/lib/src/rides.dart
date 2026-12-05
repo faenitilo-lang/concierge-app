@@ -32,6 +32,7 @@ Map<String, Object?> draftToJson(BookingDraft d) => {
       'passengers': d.passengers,
       'bags': d.bags,
       if (d.businessAccountId != null) 'business_account': d.businessAccountId,
+      if (d.businessAccountId == null && d.creditMinor > 0) 'credit_minor': d.creditMinor,
     };
 
 /// One row of the `rides` table, for lists.
@@ -95,7 +96,8 @@ class VehicleView {
 class RideDetail {
   const RideDetail({required this.summary, required this.side, required this.lines, required this.cancelFee,
       required this.freeCancelMinutes, required this.events, this.chauffeurName, this.chauffeurLat, this.chauffeurLng,
-      this.vehicle, this.customerFirstName, this.passengers = 1, this.bags = 0, this.km, this.minutes});
+      this.vehicle, this.customerFirstName, this.passengers = 1, this.bags = 0, this.km, this.minutes,
+      this.creditUsed = 0});
   final RideSummary summary;
 
   /// customer, chauffeur, offered (a chauffeur looking at an offer) or admin.
@@ -111,6 +113,10 @@ class RideDetail {
   final int passengers, bags;
   final double? km;
   final int? minutes;
+
+  /// Wallet credit that paid part of this ride (the customer and the desk only). Given back if it is cancelled,
+  /// less any cancellation fee.
+  final Minor creditUsed;
 
   static RideDetail? fromJson(Object? j) {
     if (j is! Map) return null;
@@ -149,6 +155,7 @@ class RideDetail {
       bags: _int(j['bags']) ?? 0,
       km: _dbl(j['km']),
       minutes: _int(j['minutes']),
+      creditUsed: _int(j['credit_used_minor']) ?? 0,
     );
   }
 }

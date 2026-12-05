@@ -12,3 +12,4 @@ export 'src/booking_check.dart';
 export 'src/rides.dart';
 export 'src/partners.dart';
 export 'src/journeys.dart';
+export 'src/wallet.dart';
