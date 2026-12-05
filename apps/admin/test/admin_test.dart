@@ -4,11 +4,14 @@ import 'package:concierge_client/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+final opened = <Uri>[];
+
 Future<FakeApi> start(WidgetTester t, FakeApi api) async {
   t.view.physicalSize = const Size(1400, 1000);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
-  await t.pumpWidget(AdminApp(api: api));
+  opened.clear();
+  await t.pumpWidget(AdminApp(api: api, openUrl: (u) async => opened.add(u)));
   await t.pumpAndSettle();
   return api;
 }
@@ -108,5 +111,97 @@ void main() {
     await t.tap(find.byKey(const Key('approve-car-v1')));
     await t.pumpAndSettle();
     expect(api.calls, containsAll(['approveChauffeur d1 true', 'approveVehicle v1 true']));
+  });
+
+  group('partners', () {
+    ReviewDocument doc(String id, {String status = 'pending', String? owner, String? vehicle}) => ReviewDocument(
+        id: id, docType: 'drivers_licence', label: 'Driver\'s licence (Ontario G)', filePath: 'u1/$id.pdf',
+        expiresOn: DateTime.utc(2027, 6, 30), status: status, ownerName: owner, vehicle: vehicle);
+
+    ReviewApplication app(String id, {List<String> missing = const [], List<ReviewDocument> docs = const []}) =>
+        ReviewApplication(id: id, kind: PartnerKind.ownerDriver, status: ApplicationStatus.submitted,
+            displayName: 'Sam Ortiz', phone: '416 555 0100', email: 'sam@example.test', missing: missing, documents: docs);
+
+    Future<FakeApi> openPartners(WidgetTester t, FakeApi api) async {
+      await start(t, api);
+      await t.tap(find.text('Partners'));
+      await t.pumpAndSettle();
+      return api;
+    }
+
+    testWidgets('an application shows what is still needed; Approve waits for it', (t) async {
+      await openPartners(t, FakeApi(userId: 'a', role: 'admin')
+        ..applicationList.add(app('a1', missing: ['Police background check'], docs: [doc('d1')])));
+      expect(find.text('Sam Ortiz · Owner-driver'), findsOneWidget);
+      expect(find.text('Still needed: Police background check'), findsOneWidget);
+      expect(t.widget<FilledButton>(find.byKey(const Key('approve-a1'))).onPressed, isNull);
+    });
+
+    testWidgets('approving a complete application sends it and reads the list again', (t) async {
+      final api = await openPartners(t, FakeApi(userId: 'a', role: 'admin')..applicationList.add(app('a1')));
+      await t.tap(find.byKey(const Key('approve-a1')));
+      await t.pumpAndSettle();
+      expect(api.calls, contains('reviewApplication a1 approve'));
+      expect(api.calls.where((c) => c.startsWith('applications')).length, 2);
+      expect(find.byKey(const Key('application-a1')), findsNothing);
+    });
+
+    testWidgets('asking for changes needs a note; cancelling sends nothing', (t) async {
+      final api = await openPartners(t, FakeApi(userId: 'a', role: 'admin')..applicationList.add(app('a1')));
+      await t.tap(find.byKey(const Key('changes-a1')));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Cancel'));
+      await t.pumpAndSettle();
+      expect(api.calls.where((c) => c.startsWith('reviewApplication')), isEmpty);
+      await t.tap(find.byKey(const Key('changes-a1')));
+      await t.pumpAndSettle();
+      await t.enterText(find.byKey(const Key('review-note')), 'Use your legal first name.');
+      await t.tap(find.byKey(const Key('confirm-note')));
+      await t.pumpAndSettle();
+      expect(api.calls, contains('reviewApplication a1 changes Use your legal first name.'));
+    });
+
+    testWidgets('a document opens through a short-lived link', (t) async {
+      final api = await openPartners(t, FakeApi(userId: 'a', role: 'admin')..applicationList.add(app('a1', docs: [doc('d1')])));
+      await t.tap(find.byKey(const Key('view-d1')));
+      await t.pumpAndSettle();
+      expect(api.calls, contains('documentUrl u1/d1.pdf'));
+      expect(opened.single.toString(), 'https://files.example.test/u1/d1.pdf?token=short');
+    });
+
+    testWidgets('a rejected document needs a reason; the database\'s sentence is shown', (t) async {
+      final api = await openPartners(t, FakeApi(userId: 'a', role: 'admin')..applicationList.add(app('a1', docs: [doc('d1')])));
+      await t.tap(find.byKey(const Key('reject-doc-d1')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('confirm-note')));
+      await t.pumpAndSettle();
+      expect(find.text('Say what is wrong, so they can fix it.'), findsOneWidget);
+      await t.tap(find.byKey(const Key('reject-doc-d1')));
+      await t.pumpAndSettle();
+      await t.enterText(find.byKey(const Key('review-note')), 'The photo is blurred.');
+      await t.tap(find.byKey(const Key('confirm-note')));
+      await t.pumpAndSettle();
+      expect(api.calls, contains('reviewDocument d1 false The photo is blurred.'));
+    });
+
+    testWidgets('documents already decided offer only View', (t) async {
+      await openPartners(t, FakeApi(userId: 'a', role: 'admin')
+        ..applicationList.add(app('a1', docs: [doc('d1', status: 'approved')])));
+      expect(find.byKey(const Key('view-d1')), findsOneWidget);
+      expect(find.byKey(const Key('approve-doc-d1')), findsNothing);
+    });
+
+    testWidgets('documents to review: renewals and cars, with who sent them', (t) async {
+      final api = FakeApi(userId: 'a', role: 'admin')
+        ..documentList.add(doc('d9', owner: 'Lakeshore Cars', vehicle: 'Black GMC Yukon Denali · CNCG1'));
+      await openPartners(t, api);
+      await t.tap(find.byKey(const Key('tab-documents')));
+      await t.pumpAndSettle();
+      expect(find.text('Lakeshore Cars · Black GMC Yukon Denali · CNCG1'), findsOneWidget);
+      await t.tap(find.byKey(const Key('approve-doc-d9')));
+      await t.pumpAndSettle();
+      expect(api.calls, contains('reviewDocument d9 true'));
+      expect(find.text('No documents waiting.'), findsOneWidget);
+    });
   });
 }

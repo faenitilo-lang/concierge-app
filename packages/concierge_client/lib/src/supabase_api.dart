@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'dart:developer' as dev;
+import 'dart:typed_data';
 
 import 'package:concierge_core/concierge_core.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'package:uuid/uuid.dart';
 
 import 'api.dart';
 
@@ -24,6 +27,9 @@ class SupabaseConciergeApi implements ConciergeApi {
       }
       dev.log('$what failed: ${e.code} ${e.message}', name: 'concierge');
       throw ApiException('Could not $what. Try again.');
+    } on StorageException catch (e) {
+      dev.log('$what failed: ${e.statusCode} ${e.message}', name: 'concierge');
+      throw ApiException(e.statusCode == '413' ? 'Choose a file under 10 MB.' : 'Could not $what. Try again.');
     } on AuthException catch (e) {
       dev.log('$what failed: ${e.statusCode} ${e.message}', name: 'concierge');
       throw ApiException(_authSentence(e.message, what));
@@ -219,4 +225,86 @@ class SupabaseConciergeApi implements ConciergeApi {
         final r = await client.rpc('admin_dispatch', params: {'p_ride': rideId});
         return r is Map ? RideStatus.fromDb(r['status'] as String?) : null;
       });
+
+  // Partners.
+  @override
+  Future<PartnerStatus> partnerStatus() => _call('load your account', () async {
+        final st = PartnerStatus.fromJson(await client.rpc('partner_status'));
+        if (st == null) throw const ApiException('Could not load your account. Try again.');
+        return st;
+      });
+
+  @override
+  Future<void> apply(PartnerKind kind, String displayName, String phone, String? companyName) =>
+      _call('send your application', () => client.rpc('apply_as_partner', params: {
+            'p': {
+              'kind': kind.db,
+              'display_name': displayName.trim(),
+              'phone': phone.trim(),
+              if (companyName != null && companyName.trim().isNotEmpty) 'company_name': companyName.trim(),
+            }
+          }));
+
+  @override
+  Future<String> uploadDocumentFile(List<int> bytes, String extension) => _call('upload the file', () async {
+        final path = '$userId/${const Uuid().v4()}.$extension';
+        await client.storage.from(documentBucket).uploadBinary(path, Uint8List.fromList(bytes),
+            fileOptions: FileOptions(contentType: documentContentType(extension), upsert: false));
+        return path;
+      });
+
+  @override
+  Future<void> addDocument(String docType, String filePath, DateTime expiresOn, {String? vehicleId}) =>
+      _call('save the document', () => client.rpc('add_document', params: {
+            'p_doc_type': docType,
+            'p_file_path': filePath,
+            'p_expires_on': isoDate(expiresOn),
+            'p_vehicle': vehicleId,
+          }));
+
+  @override
+  Future<String> partnerSaveVehicle(Map<String, Object?> car) =>
+      _call('save the car', () async => (await client.rpc('partner_save_vehicle', params: {'p': car})) as String);
+
+  @override
+  Future<void> inviteDriver(String vehicleId, String email) =>
+      _call('send the invitation', () => client.rpc('invite_driver', params: {'p_vehicle': vehicleId, 'p_email': email.trim()}));
+
+  @override
+  Future<String> answerPairing(String pairingId, bool accept) => _call('answer the invitation',
+      () async => (await client.rpc('answer_pairing', params: {'p_pairing': pairingId, 'p_accept': accept})) as String);
+
+  @override
+  Future<void> endPairing(String vehicleId) =>
+      _call('stop the pairing', () => client.rpc('end_pairing', params: {'p_vehicle': vehicleId}));
+
+  @override
+  Future<void> setAvailability(List<AvailabilityWindow> windows) => _call('save your hours',
+      () => client.rpc('set_availability', params: {'p': [for (final w in windows) w.toJson()]}));
+
+  // The desk.
+  @override
+  Future<List<ReviewApplication>> applications({bool openOnly = true}) => _call('load the applications', () async {
+        final rows = await client.rpc('admin_applications', params: {'p_open_only': openOnly});
+        return [for (final r in (rows is List ? rows : const [])) ?ReviewApplication.fromJson(r)];
+      });
+
+  @override
+  Future<List<ReviewDocument>> pendingDocuments() => _call('load the documents', () async {
+        final rows = await client.rpc('admin_pending_documents');
+        return [for (final r in (rows is List ? rows : const [])) ?ReviewDocument.fromJson(r)];
+      });
+
+  @override
+  Future<void> reviewDocument(String documentId, bool approve, {String? note}) => _call('save the review',
+      () => client.rpc('admin_review_document', params: {'p_document': documentId, 'p_approve': approve, 'p_note': note}));
+
+  @override
+  Future<void> reviewApplication(String applicationId, String decision, {String? note}) => _call('save the decision',
+      () => client.rpc('admin_review_application',
+          params: {'p_application': applicationId, 'p_decision': decision, 'p_note': note}));
+
+  @override
+  Future<String> documentUrl(String filePath) =>
+      _call('open the file', () => client.storage.from(documentBucket).createSignedUrl(filePath, 300));
 }

@@ -18,7 +18,7 @@ void main() {
     expect(calls.length, greaterThan(15));
     for (final c in calls) {
       final name = c.group(1)!;
-      final sent = RegExp(r"'(p\w*)'\s*:").allMatches(c.group(2) ?? '').map((m) => m.group(1)!).toSet();
+      final sent = RegExp(r"'(p|p_\w+)'\s*:").allMatches(c.group(2) ?? '').map((m) => m.group(1)!).toSet();
       final def = RegExp('create function public\\.$name\\(([^)]*)\\)').firstMatch(sql);
       expect(def, isNotNull, reason: '$name is not in the migrations');
       final declared = {

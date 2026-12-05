@@ -80,4 +80,31 @@ abstract class ConciergeApi {
   Future<String> saveVehicle(Map<String, Object?> vehicle);
   Future<void> approveVehicle(String vehicleId, bool approved);
   Future<RideStatus?> dispatch(String rideId);
+
+  // Partners (apply, documents, cars, pairing, hours).
+  Future<PartnerStatus> partnerStatus();
+  Future<void> apply(PartnerKind kind, String displayName, String phone, String? companyName);
+
+  /// Uploads a document file into this person's own folder and returns its path. Kept by the screen, so a retry of
+  /// [addDocument] does not upload the file twice.
+  Future<String> uploadDocumentFile(List<int> bytes, String extension);
+  Future<void> addDocument(String docType, String filePath, DateTime expiresOn, {String? vehicleId});
+  Future<String> partnerSaveVehicle(Map<String, Object?> car);
+  Future<void> inviteDriver(String vehicleId, String email);
+
+  /// accepted or declined.
+  Future<String> answerPairing(String pairingId, bool accept);
+  Future<void> endPairing(String vehicleId);
+  Future<void> setAvailability(List<AvailabilityWindow> windows);
+
+  // The desk reviews partners.
+  Future<List<ReviewApplication>> applications({bool openOnly = true});
+  Future<List<ReviewDocument>> pendingDocuments();
+  Future<void> reviewDocument(String documentId, bool approve, {String? note});
+
+  /// decision: approve, changes or reject.
+  Future<void> reviewApplication(String applicationId, String decision, {String? note});
+
+  /// A link to the file that works for five minutes (the bucket is private).
+  Future<String> documentUrl(String filePath);
 }

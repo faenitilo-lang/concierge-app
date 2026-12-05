@@ -10,3 +10,4 @@ export 'src/quote.dart';
 export 'src/toronto_time.dart';
 export 'src/booking_check.dart';
 export 'src/rides.dart';
+export 'src/partners.dart';

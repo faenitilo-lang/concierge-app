@@ -1,13 +1,18 @@
 import 'package:concierge_client/concierge_client.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'chauffeurs_page.dart';
+import 'partners_page.dart';
 import 'rates_page.dart';
 import 'rides_page.dart';
 
 class AdminApp extends StatelessWidget {
-  const AdminApp({super.key, required this.api});
+  const AdminApp({super.key, required this.api, this.openUrl = openInBrowser});
   final ConciergeApi api;
+
+  /// Opens a document's short-lived link (tests pass their own).
+  final UrlOpener openUrl;
   @override
   Widget build(BuildContext context) => ApiScope(
         api: api,
@@ -18,7 +23,7 @@ class AdminApp extends StatelessWidget {
           home: AuthGate(
             api: api,
             signIn: (_) => SignInScreen(api: api, subtitle: 'The CONCIERGE desk.', allowSignUp: false),
-            signedIn: (_) => const AdminGate(),
+            signedIn: (_) => AdminGate(openUrl: openUrl),
           ),
         ),
       );
@@ -26,7 +31,8 @@ class AdminApp extends StatelessWidget {
 
 /// Only an admin gets past here (the database checks again on every call).
 class AdminGate extends StatefulWidget {
-  const AdminGate({super.key});
+  const AdminGate({super.key, required this.openUrl});
+  final UrlOpener openUrl;
   @override
   State<AdminGate> createState() => _AdminGateState();
 }
@@ -58,13 +64,14 @@ class _AdminGateState extends State<AdminGate> {
               ])),
             );
           }
-          return const AdminShell();
+          return AdminShell(openUrl: widget.openUrl);
         },
       );
 }
 
 class AdminShell extends StatefulWidget {
-  const AdminShell({super.key});
+  const AdminShell({super.key, required this.openUrl});
+  final UrlOpener openUrl;
   @override
   State<AdminShell> createState() => _AdminShellState();
 }
@@ -86,10 +93,16 @@ class _AdminShellState extends State<AdminShell> {
               NavigationRailDestination(icon: Icon(Icons.route_outlined), label: Text('Rides')),
               NavigationRailDestination(icon: Icon(Icons.badge_outlined), label: Text('Chauffeurs')),
               NavigationRailDestination(icon: Icon(Icons.payments_outlined), label: Text('Rates')),
+              NavigationRailDestination(icon: Icon(Icons.fact_check_outlined), label: Text('Partners')),
             ],
           ),
           const VerticalDivider(width: 1),
-          Expanded(child: switch (_tab) { 0 => const RidesPage(), 1 => const ChauffeursPage(), _ => const RatesPage() }),
+          Expanded(child: switch (_tab) {
+            0 => const RidesPage(),
+            1 => const ChauffeursPage(),
+            2 => const RatesPage(),
+            _ => PartnersPage(openUrl: widget.openUrl),
+          }),
         ]),
       );
 }
@@ -146,4 +159,9 @@ Future<void> runAction(BuildContext context, Future<void> Function() action, {St
   } on ApiException catch (e) {
     m.showSnackBar(SnackBar(content: Text(e.message, key: const Key('action-error'))));
   }
+}
+
+/// Opens a link in a new browser tab.
+Future<void> openInBrowser(Uri url) async {
+  if (!await launchUrl(url, webOnlyWindowName: '_blank')) throw const ApiException('Could not open the file. Try again.');
 }

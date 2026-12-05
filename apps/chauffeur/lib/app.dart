@@ -1,256 +1,187 @@
-import 'dart:async';
-
 import 'package:concierge_client/concierge_client.dart';
 import 'package:flutter/material.dart';
 
-import 'drive_screen.dart';
+import 'apply_screen.dart';
+import 'cars_tab.dart';
+import 'documents_tab.dart';
+import 'drive_tab.dart';
+import 'hours_tab.dart';
+import 'pickers.dart';
 
+/// CONCIERGE Partner: for chauffeurs, owner-drivers, car owners and fleets.
 class ChauffeurApp extends StatelessWidget {
-  const ChauffeurApp({super.key, required this.api, this.refreshEvery = const Duration(seconds: 10), this.now});
+  const ChauffeurApp({super.key, required this.api, this.refreshEvery = const Duration(seconds: 10), this.now,
+      this.pickers = const Pickers()});
   final ConciergeApi api;
 
   /// How often offers and rides are read again (null in tests).
   final Duration? refreshEvery;
   final DateTime Function()? now;
+  final Pickers pickers;
 
   @override
   Widget build(BuildContext context) => ApiScope(
         api: api,
         child: MaterialApp(
-          title: 'CONCIERGE Chauffeur',
+          title: 'CONCIERGE Partner',
           debugShowCheckedModeBanner: false,
           theme: conciergeTheme(),
           home: AuthGate(
             api: api,
-            signIn: (_) => SignInScreen(api: api, subtitle: 'For CONCIERGE chauffeurs.'),
-            signedIn: (_) => ChauffeurHome(refreshEvery: refreshEvery, now: now),
+            signIn: (_) => SignInScreen(api: api, subtitle: 'For chauffeurs and car owners.'),
+            signedIn: (_) => PartnerHome(refreshEvery: refreshEvery, now: now, pickers: pickers),
           ),
         ),
       );
 }
 
-/// Online or not, offers waiting for an answer, and the rides this chauffeur is driving.
-class ChauffeurHome extends StatefulWidget {
-  const ChauffeurHome({super.key, this.refreshEvery, this.now});
-  final Duration? refreshEvery;
-  final DateTime Function()? now;
-  @override
-  State<ChauffeurHome> createState() => _ChauffeurHomeState();
+enum PartnerTab {
+  drive('Drive', Icons.directions_car_filled_outlined),
+  documents('Documents', Icons.badge_outlined),
+  cars('Cars', Icons.garage_outlined),
+  hours('Hours', Icons.schedule);
+
+  const PartnerTab(this.label, this.icon);
+  final String label;
+  final IconData icon;
 }
 
-class _ChauffeurHomeState extends State<ChauffeurHome> {
-  ChauffeurMe? _me;
-  bool _loaded = false;
-  List<OfferView> _offers = const [];
-  List<RideSummary> _rides = const [];
+/// The tabs this person has: Drive and Hours once they are a chauffeur, Cars once approved to provide cars,
+/// Documents always (an applicant uploads them before the desk can approve).
+List<PartnerTab> tabsFor(PartnerStatus s) => [
+      if (s.isChauffeur) PartnerTab.drive,
+      PartnerTab.documents,
+      if (s.ownsCars) PartnerTab.cars,
+      if (s.isChauffeur) PartnerTab.hours,
+    ];
+
+/// Someone with nothing yet (no application, not a chauffeur, nothing approved) is asked to apply first.
+bool needsToApply(PartnerStatus s) => s.application == null && !s.isChauffeur && s.approvedKinds.isEmpty;
+
+class PartnerHome extends StatefulWidget {
+  const PartnerHome({super.key, this.refreshEvery, this.now, this.pickers = const Pickers()});
+  final Duration? refreshEvery;
+  final DateTime Function()? now;
+  final Pickers pickers;
+  @override
+  State<PartnerHome> createState() => _PartnerHomeState();
+}
+
+class _PartnerHomeState extends State<PartnerHome> {
+  PartnerStatus? _status;
   Object? _error;
-  String? _notice;
-  final _answering = <String>{};
-  bool _switching = false;
-  Place? _where;
-  Timer? _timer;
+  PartnerTab _tab = PartnerTab.drive;
 
   ConciergeApi get _api => ApiScope.of(context);
-  DateTime _now() => (widget.now ?? DateTime.now)();
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_loaded && _error == null) _load();
-    _timer?.cancel();
-    final every = widget.refreshEvery;
-    if (every != null) _timer = Timer.periodic(every, (_) => _load(quiet: true));
+    if (_status == null && _error == null) _load();
   }
 
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _load({bool quiet = false}) async {
+  Future<void> _load() async {
     try {
-      final me = await _api.chauffeurMe();
-      final offers = me == null ? const <OfferView>[] : await _api.myOffers();
-      final rides = me == null ? const <RideSummary>[] : await _api.myDrives();
+      final s = await _api.partnerStatus();
       if (!mounted) return;
       setState(() {
-        _me = me;
-        _offers = offers;
-        _rides = [for (final r in rides) if (r.status.isOpen) r];
-        _loaded = true;
+        _status = s;
         _error = null;
+        final tabs = tabsFor(s);
+        if (!tabs.contains(_tab)) _tab = tabs.first;
       });
     } on ApiException catch (e) {
-      if (mounted && !quiet) setState(() => _error = e);
+      if (mounted) setState(() => _error = e);
     }
   }
 
-  Future<void> _setOnline(bool online) async {
-    if (_switching) return;
-    setState(() {
-      _switching = true;
-      _notice = null;
-    });
-    try {
-      await _api.setOnline(online, lat: _where?.lat, lng: _where?.lng);
-      await _load();
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _notice = e.message);
-    } finally {
-      if (mounted) setState(() => _switching = false);
-    }
-  }
-
-  Future<void> _answer(OfferView o, bool accept) async {
-    if (_answering.contains(o.offer.id)) return;
-    setState(() {
-      _answering.add(o.offer.id);
-      _notice = null;
-    });
-    try {
-      final r = await _api.respondOffer(o.offer.id, accept);
-      if (mounted && r.message != null) setState(() => _notice = r.message);
-      await _load();
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _notice = e.message);
-      await _load(quiet: true);
-    } finally {
-      if (mounted) setState(() => _answering.remove(o.offer.id));
-    }
-  }
-
-  Future<void> _pickWhere() async {
-    final p = await showModalBottomSheet<Place>(
-      context: context,
-      builder: (c) => ListView(children: [
-        const Padding(padding: EdgeInsets.all(16),
-            child: StandInNote('Your location comes from the phone once maps are connected. For now, choose where you are.')),
-        for (final p in samplePlaces) ListTile(title: Text(p.label), onTap: () => Navigator.pop(c, p)),
-      ]),
-    );
-    if (p != null) setState(() => _where = p);
+  Future<void> _openApply({PartnerApplication? from}) async {
+    final sent = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(builder: (_) => ApplyScreen(previous: from, approved: _status?.approvedKinds ?? const {})));
+    if (sent == true) await _load();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!_loaded) {
-      return Scaffold(body: _error != null ? ErrorPanel(_error!, onRetry: _load) : const Center(child: CircularProgressIndicator()));
-    }
-    final me = _me;
-    if (me == null) {
+    final s = _status;
+    final signOut = IconButton(tooltip: 'Sign out', onPressed: _api.signOut, icon: const Icon(Icons.logout));
+    if (s == null) {
       return Scaffold(
-        appBar: AppBar(title: const Wordmark(size: 18), actions: [IconButton(onPressed: _api.signOut, icon: const Icon(Icons.logout))]),
-        body: const Padding(
-          padding: EdgeInsets.all(24),
-          child: Text('This account is not a chauffeur yet. Ask the CONCIERGE desk to add you, then sign in again.',
-              key: Key('not-chauffeur')),
-        ),
+        appBar: AppBar(title: const Wordmark(size: 18), actions: [signOut]),
+        body: _error != null ? ErrorPanel(_error!, onRetry: _load) : const Center(child: CircularProgressIndicator()),
       );
     }
+    if (needsToApply(s)) return ApplyScreen(approved: const {}, onSent: _load, actions: [signOut]);
+
+    final tabs = tabsFor(s);
+    final index = tabs.indexOf(_tab);
+    final app = s.application;
+    final canApplyMore = app == null || app.status == ApplicationStatus.approved;
     return Scaffold(
-      appBar: AppBar(title: Text('Hello, ${me.displayName}'), actions: [
-        IconButton(tooltip: 'Sign out', onPressed: _api.signOut, icon: const Icon(Icons.logout)),
-      ]),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 32), children: [
-          Card(
-            child: Column(children: [
-              SwitchListTile(
-                key: const Key('online'),
-                title: Text(me.online ? 'You are online' : 'You are offline',
-                    style: const TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text(me.approved
-                    ? (me.online ? 'Offers come to you.' : 'Go online to receive offers.')
-                    : 'Your account is waiting for approval.'),
-                value: me.online,
-                onChanged: _switching ? null : _setOnline,
-              ),
-              ListTile(
-                key: const Key('where'),
-                leading: const Icon(Icons.my_location),
-                title: Text(_where?.label ?? 'Where are you?'),
-                subtitle: const Text('Sample places until maps are connected'),
-                onTap: _pickWhere,
-              ),
-            ]),
-          ),
-          if (_notice != null)
-            Padding(padding: const EdgeInsets.only(top: 12),
-                child: Text(_notice!, key: const Key('notice'), style: const TextStyle(color: Palette.danger))),
-          const SizedBox(height: 24),
-          const Eyebrow('Offers'),
-          if (_offers.isEmpty) const Text('No offers right now.', style: TextStyle(color: Palette.muted)),
-          for (final o in _offers) _OfferCard(offer: o, now: _now(), busy: _answering.contains(o.offer.id), onAnswer: _answer),
-          const SizedBox(height: 24),
-          const Eyebrow('Your rides'),
-          if (_rides.isEmpty) const Text('No rides yet.', style: TextStyle(color: Palette.muted)),
-          for (final r in _rides)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Card(
-                child: ListTile(
-                  key: Key('drive-${r.id}'),
-                  title: Text(r.title),
-                  subtitle: Padding(padding: const EdgeInsets.only(top: 6),
-                      child: Row(children: [StatusPill(r.status), const SizedBox(width: 8),
-                        Expanded(child: Text(TorontoTime.format(r.pickupAt), style: const TextStyle(fontSize: 12)))])),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () async {
-                    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DriveScreen(rideId: r.id)));
-                    _load(quiet: true);
-                  },
-                ),
-              ),
-            ),
-        ]),
+      appBar: AppBar(
+        title: Text(_tab.label),
+        actions: [
+          if (canApplyMore && PartnerKind.values.any((k) => !s.approvedKinds.contains(k)))
+            IconButton(key: const Key('apply-more'), tooltip: 'Apply to do more', onPressed: _openApply,
+                icon: const Icon(Icons.add_business_outlined)),
+          signOut,
+        ],
       ),
+      body: Column(children: [
+        if (app != null && app.status != ApplicationStatus.approved)
+          _ApplicationBanner(app: app, onEdit: () => _openApply(from: app)),
+        Expanded(
+          child: IndexedStack(index: index, children: [
+            for (final t in tabs)
+              switch (t) {
+                PartnerTab.drive => DriveTab(
+                    invitations: s.invitations, onPartnerChanged: _load, refreshEvery: widget.refreshEvery, now: widget.now),
+                PartnerTab.documents => DocumentsTab(status: s, onChanged: _load, pickers: widget.pickers, now: widget.now),
+                PartnerTab.cars => CarsTab(status: s, onChanged: _load),
+                PartnerTab.hours => HoursTab(saved: s.availability, onChanged: _load),
+              },
+          ]),
+        ),
+      ]),
+      bottomNavigationBar: tabs.length < 2
+          ? null
+          : NavigationBar(
+              selectedIndex: index,
+              onDestinationSelected: (i) => setState(() => _tab = tabs[i]),
+              destinations: [
+                for (final t in tabs)
+                  NavigationDestination(key: Key('tab-${t.name}'), icon: Icon(t.icon), label: t.label),
+              ],
+            ),
     );
   }
 }
 
-class _OfferCard extends StatelessWidget {
-  const _OfferCard({required this.offer, required this.now, required this.busy, required this.onAnswer});
-  final OfferView offer;
-  final DateTime now;
-  final bool busy;
-  final void Function(OfferView, bool) onAnswer;
+class _ApplicationBanner extends StatelessWidget {
+  const _ApplicationBanner({required this.app, required this.onEdit});
+  final PartnerApplication app;
+  final VoidCallback onEdit;
   @override
   Widget build(BuildContext context) {
-    final r = offer.ride;
-    final left = offer.offer.expiresAt.difference(now);
-    final leftText = left.isNegative
-        ? 'Expired'
-        : left.inMinutes >= 1 ? '${left.inMinutes} min to answer' : '${left.inSeconds} s to answer';
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Card(
-        key: Key('offer-${offer.offer.id}'),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              Expanded(child: Text(r.category.label, style: const TextStyle(fontWeight: FontWeight.w600))),
-              Text(leftText, style: const TextStyle(color: Palette.gold, fontSize: 12)),
-            ]),
-            const SizedBox(height: 8),
-            Text(r.title),
-            const SizedBox(height: 4),
-            Text('Pickup ${TorontoTime.format(r.pickupAt)}', style: const TextStyle(color: Palette.muted, fontSize: 13)),
-            const SizedBox(height: 4),
-            Text('Fare ${formatCad(r.total)} (before payment is connected, nothing is collected)',
-                style: const TextStyle(color: Palette.muted, fontSize: 12)),
-            const SizedBox(height: 12),
-            Row(children: [
-              Expanded(child: OutlinedButton(key: Key('decline-${offer.offer.id}'),
-                  onPressed: busy || left.isNegative ? null : () => onAnswer(offer, false), child: const Text('Decline'))),
-              const SizedBox(width: 10),
-              Expanded(child: FilledButton(key: Key('accept-${offer.offer.id}'),
-                  onPressed: busy || left.isNegative ? null : () => onAnswer(offer, true), child: const Text('Accept'))),
-            ]),
-          ]),
+    final (text, button) = switch (app.status) {
+      ApplicationStatus.submitted => (
+          'Your application as ${app.kind.label.toLowerCase()} is with the desk. Upload your documents; '
+              'the desk approves you once they are checked.',
+          'Change it'
         ),
+      ApplicationStatus.changesRequested => ('The desk asked for changes: ${app.reviewNote ?? ''}', 'Change it'),
+      ApplicationStatus.rejected => ('Your application was not approved: ${app.reviewNote ?? ''}', 'Apply again'),
+      ApplicationStatus.approved => ('', ''),
+    };
+    return Material(
+      key: const Key('application-banner'),
+      color: app.status == ApplicationStatus.submitted ? Palette.ink2 : Palette.danger.withValues(alpha: .18),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 8, 12),
+        child: Row(children: [
+          Expanded(child: Text(text, style: const TextStyle(fontSize: 13))),
+          TextButton(key: const Key('edit-application'), onPressed: onEdit, child: Text(button)),
+        ]),
       ),
     );
   }

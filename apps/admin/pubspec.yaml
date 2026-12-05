@@ -12,6 +12,7 @@ dependencies:
   concierge_client:
     path: ../../packages/concierge_client
   supabase_flutter: ^2.10.1
+  url_launcher: ^6.3.2
 
 dev_dependencies:
   flutter_test:

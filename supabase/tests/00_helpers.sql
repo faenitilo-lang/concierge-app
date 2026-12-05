@@ -45,3 +45,11 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000000aa', 'admin@example.test', '{}'),
   ('00000000-0000-0000-0000-0000000000c2', 'other@example.test', '{}');
 update public.profiles set role = 'admin' where id = '00000000-0000-0000-0000-0000000000aa';
+
+-- Gives a person approved, valid driver documents (as if uploaded and reviewed), so they may drive.
+create or replace function t.give_documents(p uuid) returns void language sql security definer as $$
+  insert into public.partner_documents (owner_id, doc_type, file_path, expires_on, status)
+  select p, d, p::text || '/' || gen_random_uuid()::text || '.pdf', current_date + 365, 'approved'
+  from unnest(array['drivers_licence', 'vfh_licence', 'background_check']) d
+$$;
+grant execute on function t.give_documents(uuid) to anon, authenticated;

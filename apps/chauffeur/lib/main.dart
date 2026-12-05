@@ -7,7 +7,7 @@ import 'app.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   const config = ConciergeConfig.fromEnvironment;
-  if (!config.isSet) return runApp(const NotConnectedApp(appName: 'CONCIERGE Chauffeur'));
+  if (!config.isSet) return runApp(const NotConnectedApp(appName: 'CONCIERGE Partner'));
   await Supabase.initialize(url: config.url, anonKey: config.anonKey);
   runApp(ChauffeurApp(api: SupabaseConciergeApi(Supabase.instance.client)));
 }

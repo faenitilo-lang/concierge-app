@@ -236,6 +236,143 @@ class FakeApi implements ConciergeApi {
     _maybeThrow();
     return RideStatus.offered;
   }
+
+  // Partners. [partner] is what partner_status answers; calls change it the way the database would where a screen
+  // shows the difference.
+  PartnerStatus partner = const PartnerStatus(role: 'customer');
+  int uploads = 0;
+  Object? uploadError;
+
+  @override
+  Future<PartnerStatus> partnerStatus() async {
+    calls.add('partnerStatus');
+    _maybeThrow();
+    return partner;
+  }
+
+  @override
+  Future<void> apply(PartnerKind kind, String displayName, String phone, String? companyName) async {
+    calls.add('apply ${kind.db} $displayName $phone${companyName == null ? '' : ' $companyName'}');
+    _maybeThrow();
+    final problem = applicationProblem(kind, displayName, phone, companyName ?? '');
+    if (problem != null) throw ApiException(problem);
+    partner = PartnerStatus(
+      role: partner.role,
+      application: PartnerApplication(id: 'app-1', kind: kind, status: ApplicationStatus.submitted,
+          displayName: displayName.trim(), phone: phone.trim(), companyName: companyName),
+      approvedKinds: partner.approvedKinds,
+      documents: partner.documents,
+      vehicles: partner.vehicles,
+      invitations: partner.invitations,
+      availability: partner.availability,
+    );
+  }
+
+  @override
+  Future<String> uploadDocumentFile(List<int> bytes, String extension) async {
+    calls.add('upload ${bytes.length} $extension');
+    final e = uploadError;
+    if (e != null) {
+      uploadError = null;
+      throw e;
+    }
+    uploads++;
+    return '${_userId ?? 'anon'}/file-$uploads.$extension';
+  }
+
+  @override
+  Future<void> addDocument(String docType, String filePath, DateTime expiresOn, {String? vehicleId}) async {
+    calls.add('addDocument $docType $filePath ${isoDate(expiresOn)}${vehicleId == null ? '' : ' $vehicleId'}');
+    _maybeThrow();
+    partner = _withDocuments([
+      for (final d in partner.documents)
+        if (d.docType == docType && d.vehicleId == vehicleId)
+          d.state == DocState.approved
+              ? DocumentStatus(docType: d.docType, label: d.label, state: d.state, vehicleId: d.vehicleId,
+                  expiresOn: d.expiresOn, renewalPending: true)
+              : DocumentStatus(docType: d.docType, label: d.label, state: DocState.pending, vehicleId: d.vehicleId,
+                  expiresOn: expiresOn)
+        else
+          d,
+    ]);
+  }
+
+  PartnerStatus _withDocuments(List<DocumentStatus> docs) => PartnerStatus(role: partner.role,
+      application: partner.application, approvedKinds: partner.approvedKinds, documents: docs,
+      vehicles: partner.vehicles, invitations: partner.invitations, availability: partner.availability);
+
+  @override
+  Future<String> partnerSaveVehicle(Map<String, Object?> car) async {
+    calls.add('partnerSaveVehicle ${car['plate']} ${car['year']}');
+    _maybeThrow();
+    return car['id'] as String? ?? 'car-new';
+  }
+
+  @override
+  Future<void> inviteDriver(String vehicleId, String email) async {
+    calls.add('inviteDriver $vehicleId $email');
+    _maybeThrow();
+  }
+
+  @override
+  Future<String> answerPairing(String pairingId, bool accept) async {
+    calls.add('answerPairing $pairingId $accept');
+    _maybeThrow();
+    return accept ? 'accepted' : 'declined';
+  }
+
+  @override
+  Future<void> endPairing(String vehicleId) async {
+    calls.add('endPairing $vehicleId');
+    _maybeThrow();
+  }
+
+  @override
+  Future<void> setAvailability(List<AvailabilityWindow> windows) async {
+    calls.add('setAvailability ${windows.map((w) => '${w.weekday}:${w.start}-${w.end}').join(',')}');
+    _maybeThrow();
+    final problem = availabilityProblem(windows);
+    if (problem != null) throw ApiException(problem);
+  }
+
+  final applicationList = <ReviewApplication>[];
+  final documentList = <ReviewDocument>[];
+
+  @override
+  Future<List<ReviewApplication>> applications({bool openOnly = true}) async {
+    calls.add('applications $openOnly');
+    _maybeThrow();
+    return List.of(applicationList);
+  }
+
+  @override
+  Future<List<ReviewDocument>> pendingDocuments() async {
+    calls.add('pendingDocuments');
+    _maybeThrow();
+    return List.of(documentList);
+  }
+
+  @override
+  Future<void> reviewDocument(String documentId, bool approve, {String? note}) async {
+    calls.add('reviewDocument $documentId $approve${note == null ? '' : ' $note'}');
+    _maybeThrow();
+    if (!approve && (note ?? '').trim().length < 3) throw const ApiException('Say what is wrong, so they can fix it.');
+    documentList.removeWhere((d) => d.id == documentId);
+  }
+
+  @override
+  Future<void> reviewApplication(String applicationId, String decision, {String? note}) async {
+    calls.add('reviewApplication $applicationId $decision${note == null ? '' : ' $note'}');
+    _maybeThrow();
+    applicationList.removeWhere((a) => a.id == applicationId);
+  }
+
+  @override
+  Future<String> documentUrl(String filePath) async {
+    calls.add('documentUrl $filePath');
+    _maybeThrow();
+    return 'https://files.example.test/$filePath?token=short';
+  }
 }
 
 /// A quote shaped like `quote_ride`'s answer.

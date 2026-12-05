@@ -1,5 +1,5 @@
 name: concierge_chauffeur
-description: "CONCIERGE: the chauffeur app."
+description: "CONCIERGE Partner: the app for chauffeurs and car owners."
 publish_to: none
 version: 0.1.0+1
 
@@ -12,6 +12,7 @@ dependencies:
   concierge_client:
     path: ../../packages/concierge_client
   supabase_flutter: ^2.10.1
+  file_picker: ^8.3.7
 
 dev_dependencies:
   flutter_test:

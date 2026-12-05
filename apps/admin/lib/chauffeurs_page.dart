@@ -16,8 +16,8 @@ class ChauffeursPage extends StatelessWidget {
             const SizedBox(width: 12),
           ]),
           body: ListView(padding: const EdgeInsets.all(20), children: [
-            const StandInNote('A chauffeur first creates an account in the CONCIERGE app; then add them here by email. '
-                'Document checks arrive in phase 2.'),
+            const StandInNote('Chauffeurs normally apply in the Partner app and are approved under Partners once their documents are checked. '
+                'Adding one here by email is for people the desk vouches for; they still need approved documents to go online.'),
             const SizedBox(height: 16),
             if (list.isEmpty) const Text('No chauffeurs yet.'),
             for (final c in list)

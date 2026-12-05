@@ -25,7 +25,9 @@ begin
   perform t.fails($q$select public.set_online(true)$q$, 'This is for chauffeurs.');
   perform t.as_user(adm);
   perform public.admin_make_chauffeur(d1, 'Sam');
+  perform t.give_documents(d1);
   perform public.admin_make_chauffeur(d2, 'Robin');
+  perform t.give_documents(d2);
   v1 := public.admin_save_vehicle(jsonb_build_object('chauffeur_id', d1, 'category', 'black_suv', 'make', 'Cadillac',
     'model', 'Escalade', 'colour', 'Black', 'plate', 'abcd123', 'seats', 6, 'bags', 6));
   v2 := public.admin_save_vehicle(jsonb_build_object('chauffeur_id', d2, 'category', 'black_suv', 'make', 'GMC',
@@ -195,7 +197,9 @@ declare
 begin
   perform t.as_user(adm);
   perform public.admin_make_chauffeur(d1, 'Sam');
+  perform t.give_documents(d1);
   perform public.admin_make_chauffeur(d2, 'Robin');
+  perform t.give_documents(d2);
   perform public.admin_approve_chauffeur(d1, true);
   perform public.admin_approve_chauffeur(d2, true);
   v := public.admin_save_vehicle(jsonb_build_object('chauffeur_id', d1, 'category', 'black_suv', 'make', 'Cadillac',
@@ -268,6 +272,7 @@ declare
 begin
   perform t.as_user(adm);
   perform public.admin_make_chauffeur(d1, 'Sam');
+  perform t.give_documents(d1);
   perform public.admin_approve_chauffeur(d1, true);
   v := public.admin_save_vehicle(jsonb_build_object('chauffeur_id', d1, 'category', 'black_suv', 'make', 'Cadillac',
     'model', 'Escalade', 'colour', 'Black', 'plate', 'A1', 'seats', 6, 'bags', 6));

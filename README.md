@@ -6,8 +6,8 @@ The real CONCIERGE apps: luxury chauffeur rides first, then the rest of the mark
 ```
 packages/concierge_core   pure Dart rules shared by every app (money, car classes, ride states, quotes, Toronto time)
 apps/customer             Flutter: the customer app (iPhone, Android)
-apps/chauffeur            Flutter: the chauffeur app
-apps/admin                Flutter web: the desk (rides, chauffeurs, cars, rates)
+apps/chauffeur            Flutter: CONCIERGE Partner (chauffeurs, owner-drivers, car owners, fleets)
+apps/admin                Flutter web: the desk (rides, chauffeurs, cars, rates, partner applications and documents)
 supabase/migrations       the database: tables, row level security, and every function the apps call
 supabase/tests            SQL tests of those functions, run on a plain Postgres by tool/test_db.sh
 ```
@@ -39,9 +39,11 @@ Supabase the migrations rely on from `tool/supabase_shim.sql`, applies every mig
 
 1. Create a new Supabase project for CONCIERGE (never the BottlesUp one).
 2. Apply `supabase/migrations/*.sql` in order (`supabase db push`, or paste into the SQL editor).
-3. Schedule `select public.dispatch_tick();` every minute (Database > Cron) so unanswered offers move on.
-4. Make the first admin in the SQL editor: `update public.profiles set role = 'admin' where id = '<user id>';`
-5. Run an app with `--dart-define=SUPABASE_URL=https://<ref>.supabase.co --dart-define=SUPABASE_ANON_KEY=<anon key>`.
+3. The migrations create the private storage bucket `partner-documents` (JPG, PNG, PDF up to 10 MB) and its policies;
+   check it exists under Storage after applying them.
+4. Schedule `select public.dispatch_tick();` every minute (Database > Cron) so unanswered offers move on.
+5. Make the first admin in the SQL editor: `update public.profiles set role = 'admin' where id = '<user id>';`
+6. Run an app with `--dart-define=SUPABASE_URL=https://<ref>.supabase.co --dart-define=SUPABASE_ANON_KEY=<anon key>`.
    Only the anon key ever goes in an app.
 
 ## Stand-ins until the real providers are connected
@@ -50,3 +52,6 @@ Supabase the migrations rely on from `tool/supabase_shim.sql`, applies every mig
   Google Routes replaces it (phase 1+).
 - **Payment**: amounts are recorded (fare, cancellation fee), nothing is charged. Stripe replaces it (phase 1+).
 - **Rates** are the prototype's sample rates; change them in the admin app.
+- **Partner documents** are checked by a person at the desk. Nothing verifies a licence with the issuer, and the list of
+  required documents is a starting point to confirm against Toronto's vehicle-for-hire rules before launch.
+- **Where the chauffeur is** is picked from sample places until maps are connected (phase 1+).

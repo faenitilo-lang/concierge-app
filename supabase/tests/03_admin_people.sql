@@ -16,6 +16,7 @@ begin
   perform t.eq(res ->> 'role', 'customer', 'still a customer');
   perform t.eq(public.admin_find_person('nobody@example.test'), null::jsonb, 'nobody');
   perform public.admin_make_chauffeur(d1, 'Sam');
+  perform t.give_documents(d1);
   v := public.admin_save_vehicle(jsonb_build_object('chauffeur_id', d1, 'category', 'prestige', 'make', 'Rolls-Royce',
     'model', 'Phantom', 'colour', 'Black', 'plate', 'abc1', 'seats', 3, 'bags', 3));
   res := public.admin_chauffeurs();

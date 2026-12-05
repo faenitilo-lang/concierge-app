@@ -20,13 +20,16 @@ OfferView offer(String id, {Duration left = const Duration(seconds: 45)}) =>
     OfferView(Offer(id, 'ride-$id', now.add(left)), fakeRide(id: 'ride-$id', status: RideStatus.offered));
 
 void main() {
-  testWidgets('an account the desk has not added says so', (t) async {
+  testWidgets('a new account is asked to apply first', (t) async {
     await start(t, FakeApi(userId: 'u'));
-    expect(find.byKey(const Key('not-chauffeur')), findsOneWidget);
+    expect(find.text('How do you want to work with us?'), findsOneWidget);
+    expect(find.byKey(const Key('tab-drive')), findsNothing);
   });
 
   testWidgets('going online: the database\'s refusal is shown', (t) async {
-    final api = FakeApi(userId: 'd')..chauffeur = const ChauffeurMe('d', 'Sam', false, false);
+    final api = FakeApi(userId: 'd')
+      ..partner = const PartnerStatus(role: 'chauffeur')
+      ..chauffeur = const ChauffeurMe('d', 'Sam', false, false);
     await start(t, api);
     expect(find.text('Your account is waiting for approval.'), findsWidgets);
     await t.tap(find.byKey(const Key('online')));
@@ -36,7 +39,9 @@ void main() {
   });
 
   testWidgets('going online when approved', (t) async {
-    final api = FakeApi(userId: 'd')..chauffeur = const ChauffeurMe('d', 'Sam', true, false);
+    final api = FakeApi(userId: 'd')
+      ..partner = const PartnerStatus(role: 'chauffeur')
+      ..chauffeur = const ChauffeurMe('d', 'Sam', true, false);
     await start(t, api);
     await t.tap(find.byKey(const Key('online')));
     await t.pumpAndSettle();
@@ -45,6 +50,7 @@ void main() {
 
   testWidgets('an offer shows the time left; accepting sends one answer', (t) async {
     final api = FakeApi(userId: 'd')
+      ..partner = const PartnerStatus(role: 'chauffeur')
       ..chauffeur = const ChauffeurMe('d', 'Sam', true, true)
       ..offers.add(offer('o1'));
     await start(t, api);
@@ -57,6 +63,7 @@ void main() {
 
   testWidgets('an offer that expired in the meantime is said, and cannot be answered once past', (t) async {
     final api = FakeApi(userId: 'd')
+      ..partner = const PartnerStatus(role: 'chauffeur')
       ..chauffeur = const ChauffeurMe('d', 'Sam', true, true)
       ..offers.addAll([offer('o1'), offer('o2', left: const Duration(seconds: -5))])
       ..respondAnswer = (status: 'expired', message: 'This offer has expired.');
