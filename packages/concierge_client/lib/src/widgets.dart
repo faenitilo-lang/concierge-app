@@ -257,3 +257,63 @@ class _AuthGateState extends State<AuthGate> {
   Widget build(BuildContext context) =>
       _user == null ? widget.signIn(context) : KeyedSubtree(key: ValueKey(_user), child: widget.signedIn(context));
 }
+/// An invoice: number, total and state; opens to its lines. The desk passes its actions.
+class InvoiceTile extends StatelessWidget {
+  const InvoiceTile({super.key, required this.invoice, this.actions = const []});
+  final Invoice invoice;
+  final List<Widget> actions;
+  @override
+  Widget build(BuildContext context) {
+    final i = invoice;
+    return Card(
+      key: Key('invoice-${i.id}'),
+      child: ExpansionTile(
+        title: Text('${i.number} · ${formatCad(i.total)}'),
+        subtitle: Text(
+          '${shortDate(i.periodStart)} – ${shortDate(i.periodEnd)} · ${i.statusLabel}'
+          '${i.status == 'issued' ? ', by ${shortDate(i.dueOn)}' : ''}'
+          '${i.paidReference == null ? '' : ' · ${i.paidReference}'}${i.voidReason == null ? '' : ' · ${i.voidReason}'}',
+        ),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        children: [
+          for (final l in i.lines)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(
+                children: [
+                  Expanded(child: Text(l.label, style: const TextStyle(fontSize: 13))),
+                  Text(formatCad(l.amount)),
+                ],
+              ),
+            ),
+          const Divider(),
+          Row(
+            children: [
+              const Expanded(child: Text('Subtotal')),
+              Text(formatCad(i.subtotal)),
+            ],
+          ),
+          Row(
+            children: [
+              const Expanded(child: Text('HST')),
+              Text(formatCad(i.tax)),
+            ],
+          ),
+          Row(
+            children: [
+              const Expanded(
+                child: Text('Total', style: TextStyle(fontWeight: FontWeight.w600)),
+              ),
+              Text(formatCad(i.total), style: const TextStyle(fontWeight: FontWeight.w600)),
+            ],
+          ),
+          if (actions.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Wrap(spacing: 8, children: actions),
+            ),
+        ],
+      ),
+    );
+  }
+}

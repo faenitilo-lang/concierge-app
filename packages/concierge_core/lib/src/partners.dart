@@ -286,5 +286,11 @@ String? documentFileProblem(String fileName, int bytes) {
   return null;
 }
 
+const _monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/// "Dec 5, 2026": a calendar date as people read it.
+String shortDate(DateTime d) =>
+    '${_monthNames[d.month - 1]} ${d.day}, ${d.year}';
+
 String isoDate(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';

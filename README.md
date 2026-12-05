@@ -7,7 +7,8 @@ The real CONCIERGE apps: luxury chauffeur rides first, then the rest of the mark
 packages/concierge_core   pure Dart rules shared by every app (money, car classes, ride states, quotes, Toronto time)
 apps/customer             Flutter: the customer app (iPhone, Android)
 apps/chauffeur            Flutter: CONCIERGE Partner (chauffeurs, owner-drivers, car owners, fleets)
-apps/admin                Flutter web: the desk (rides, chauffeurs, cars, rates, partner applications and documents)
+apps/admin                Flutter web: the desk (rides, chauffeurs, cars, rates, partner applications and documents,
+                          bespoke journey quotes, business accounts and invoices)
 supabase/migrations       the database: tables, row level security, and every function the apps call
 supabase/tests            SQL tests of those functions, run on a plain Postgres by tool/test_db.sh
 ```
@@ -55,3 +56,10 @@ Supabase the migrations rely on from `tool/supabase_shim.sql`, applies every mig
 - **Partner documents** are checked by a person at the desk. Nothing verifies a licence with the issuer, and the list of
   required documents is a starting point to confirm against Toronto's vehicle-for-hire rules before launch.
 - **Where the chauffeur is** is picked from sample places until maps are connected (phase 1+).
+- **Bespoke journeys**: accepting a quote books it at that price and charges nothing (payment is phase 1+). The desk
+  arranges the chauffeurs for a journey itself; journeys are not offered in the Partner app yet.
+- **Invoices** are records in the app (number, lines, HST, due date, paid reference). Nothing is emailed or collected:
+  send them and record the payment at the desk. Cancellation fees are invoiced without HST; confirm that with an
+  accountant before the first real invoice.
+- **The HST shown while the desk writes a quote** is a preview at 13%; the database adds the real tax line from its
+  settings when the quote is sent.

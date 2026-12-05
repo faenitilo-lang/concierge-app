@@ -26,7 +26,9 @@ class _RideScreenState extends State<RideScreen> {
     if (_ride == null && _loadError == null) _load();
     final every = RefreshScope.of(context);
     _timer?.cancel();
-    if (every != null) _timer = Timer.periodic(every, (_) => _load(quiet: true));
+    if (every != null) {
+      _timer = Timer.periodic(every, (_) => _load(quiet: true));
+    }
   }
 
   @override

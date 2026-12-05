@@ -307,4 +307,116 @@ class SupabaseConciergeApi implements ConciergeApi {
   @override
   Future<String> documentUrl(String filePath) =>
       _call('open the file', () => client.storage.from(documentBucket).createSignedUrl(filePath, 300));
+
+  // Bespoke journeys.
+  @override
+  Future<String> requestJourney(JourneyDraft draft, String key) => _call('send your request', () async {
+        final r = await client.rpc('request_journey', params: {'p': draft.toJson(), 'p_idempotency_key': key});
+        final id = r is Map ? r['id'] : null;
+        if (id is! String) throw const ApiException('Could not send your request. Try again.');
+        return id;
+      });
+
+  @override
+  Future<List<Journey>> myJourneys() =>
+      _call('load your journeys', () async => Journey.listFrom(await client.rpc('my_journeys')));
+
+  @override
+  Future<void> acceptJourneyQuote(String quoteId, Minor expectedTotal) => _call('accept the quote',
+      () => client.rpc('accept_journey_quote', params: {'p_quote': quoteId, 'p_expected_total_minor': expectedTotal}));
+
+  @override
+  Future<CancelTerms> journeyCancelTerms(String journeyId) => _call('check the cancellation terms', () async {
+        final t = CancelTerms.fromJson(await client.rpc('journey_cancel_terms', params: {'p_request': journeyId}));
+        if (t == null) throw const ApiException('Could not check the cancellation terms. Try again.');
+        return t;
+      });
+
+  @override
+  Future<Minor> cancelJourney(String journeyId, Minor expectedFee, {String? reason}) =>
+      _call('cancel the journey', () async {
+        final r = await client.rpc('cancel_journey',
+            params: {'p_request': journeyId, 'p_expected_fee_minor': expectedFee, 'p_reason': reason});
+        final fee = r is Map ? r['fee_minor'] : null;
+        return fee is int ? fee : expectedFee;
+      });
+
+  // Business accounts.
+  @override
+  Future<void> applyBusiness(String name, String billingEmail, String taxNumber) => _call('send the application',
+      () => client.rpc('apply_business_account', params: {
+            'p': {
+              'name': name.trim(),
+              'billing_email': billingEmail.trim(),
+              if (taxNumber.trim().isNotEmpty) 'tax_number': taxNumber.trim(),
+            },
+          }));
+
+  @override
+  Future<List<BusinessAccountSummary>> myBusinessAccounts() => _call('load your business accounts',
+      () async => BusinessAccountSummary.listFrom(await client.rpc('my_business_accounts')));
+
+  @override
+  Future<BusinessOverview> businessOverview(String accountId) => _call('load the account', () async {
+        final o = BusinessOverview.fromJson(await client.rpc('business_overview', params: {'p_account': accountId}));
+        if (o == null) throw const ApiException('Could not load the account. Try again.');
+        return o;
+      });
+
+  @override
+  Future<String> addBusinessMember(String accountId, String email, bool admin) => _call(
+      'add them',
+      () async => (await client.rpc('business_add_member',
+          params: {'p_account': accountId, 'p_email': email.trim(), 'p_role': admin ? 'admin' : 'booker'})) as String);
+
+  @override
+  Future<void> removeBusinessMember(String accountId, String userId) => _call('remove them',
+      () => client.rpc('business_remove_member', params: {'p_account': accountId, 'p_user': userId}));
+
+  // The desk.
+  @override
+  Future<List<Journey>> adminJourneys({bool openOnly = true}) => _call('load the journeys',
+      () async => Journey.listFrom(await client.rpc('admin_journeys', params: {'p_open_only': openOnly})));
+
+  @override
+  Future<void> adminQuoteJourney(String journeyId, Map<String, Object?> quote) => _call('send the quote',
+      () => client.rpc('admin_quote_journey', params: {'p_request': journeyId, 'p': quote}));
+
+  @override
+  Future<void> adminWithdrawQuote(String quoteId) =>
+      _call('withdraw the quote', () => client.rpc('admin_withdraw_quote', params: {'p_quote': quoteId}));
+
+  @override
+  Future<void> adminCloseJourney(String journeyId, String note) => _call('close the request',
+      () => client.rpc('admin_close_journey', params: {'p_request': journeyId, 'p_note': note}));
+
+  @override
+  Future<void> adminCompleteJourney(String journeyId) =>
+      _call('complete the journey', () => client.rpc('admin_complete_journey', params: {'p_request': journeyId}));
+
+  @override
+  Future<List<DeskAccount>> adminBusinessAccounts() =>
+      _call('load the accounts', () async => DeskAccount.listFrom(await client.rpc('admin_business_accounts')));
+
+  @override
+  Future<void> adminSetBusinessStatus(String accountId, String status, {String? note, int? termsDays}) =>
+      _call('change the account', () => client.rpc('admin_set_business_status',
+          params: {'p_account': accountId, 'p_status': status, 'p_note': note, 'p_terms_days': termsDays}));
+
+  @override
+  Future<String> adminIssueInvoice(String accountId, DateTime periodEnd) => _call('issue the invoice', () async {
+        final r = await client.rpc('admin_issue_invoice',
+            params: {'p_account': accountId, 'p_period_end': isoDate(periodEnd)});
+        final n = r is Map ? r['number'] : null;
+        if (n is! String) throw const ApiException('Could not issue the invoice. Try again.');
+        return n;
+      });
+
+  @override
+  Future<void> adminMarkInvoicePaid(String invoiceId, String reference) => _call('record the payment',
+      () => client.rpc('admin_mark_invoice_paid', params: {'p_invoice': invoiceId, 'p_reference': reference}));
+
+  @override
+  Future<void> adminVoidInvoice(String invoiceId, String reason) => _call('void the invoice',
+      () => client.rpc('admin_void_invoice', params: {'p_invoice': invoiceId, 'p_reason': reason}));
 }

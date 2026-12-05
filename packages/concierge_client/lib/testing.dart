@@ -76,7 +76,7 @@ class FakeApi implements ConciergeApi {
 
   @override
   Future<({String rideId, bool already})> book(BookingDraft draft, String key, Minor expectedTotal) async {
-    calls.add('book $key $expectedTotal');
+    calls.add('book $key $expectedTotal${draft.businessAccountId == null ? '' : ' on ${draft.businessAccountId}'}');
     final e = bookError;
     if (e != null) {
       bookError = null;
@@ -373,6 +373,169 @@ class FakeApi implements ConciergeApi {
     _maybeThrow();
     return 'https://files.example.test/$filePath?token=short';
   }
+
+  // Bespoke journeys. [journeys] is what my_journeys and admin_journeys answer.
+  final journeys = <Journey>[];
+  final journeyKeys = <String>[];
+  CancelTerms journeyTerms = const CancelTerms(true, 0, 'Nothing is booked yet, so cancelling is free.');
+
+  @override
+  Future<String> requestJourney(JourneyDraft draft, String key) async {
+    calls.add(
+      'requestJourney $key ${draft.occasion?.db} ${draft.vehicles}${draft.businessAccountId == null ? '' : ' ${draft.businessAccountId}'}',
+    );
+    _maybeThrow();
+    if (!journeyKeys.contains(key)) journeyKeys.add(key);
+    return 'journey-${journeyKeys.indexOf(key) + 1}';
+  }
+
+  @override
+  Future<List<Journey>> myJourneys() async {
+    calls.add('myJourneys');
+    _maybeThrow();
+    return List.of(journeys);
+  }
+
+  @override
+  Future<void> acceptJourneyQuote(String quoteId, Minor expectedTotal) async {
+    calls.add('acceptJourneyQuote $quoteId $expectedTotal');
+    _maybeThrow();
+  }
+
+  @override
+  Future<CancelTerms> journeyCancelTerms(String journeyId) async {
+    calls.add('journeyCancelTerms $journeyId');
+    _maybeThrow();
+    return journeyTerms;
+  }
+
+  @override
+  Future<Minor> cancelJourney(String journeyId, Minor expectedFee, {String? reason}) async {
+    calls.add('cancelJourney $journeyId $expectedFee');
+    _maybeThrow();
+    if (expectedFee != journeyTerms.fee) {
+      throw ApiException('The cancellation fee is now ${formatCad(journeyTerms.fee)}. Check it and try again.');
+    }
+    return expectedFee;
+  }
+
+  // Business accounts.
+  final accounts = <BusinessAccountSummary>[];
+  final overviews = <String, BusinessOverview>{};
+
+  @override
+  Future<void> applyBusiness(String name, String billingEmail, String taxNumber) async {
+    calls.add('applyBusiness $name $billingEmail${taxNumber.isEmpty ? '' : ' $taxNumber'}');
+    _maybeThrow();
+    final problem = businessApplicationProblem(name, billingEmail, taxNumber);
+    if (problem != null) throw ApiException(problem);
+    accounts.add(BusinessAccountSummary('acct-new', name.trim(), AccountStatus.pending, true));
+  }
+
+  @override
+  Future<List<BusinessAccountSummary>> myBusinessAccounts() async {
+    calls.add('myBusinessAccounts');
+    _maybeThrow();
+    return List.of(accounts);
+  }
+
+  @override
+  Future<BusinessOverview> businessOverview(String accountId) async {
+    calls.add('businessOverview $accountId');
+    _maybeThrow();
+    final o = overviews[accountId];
+    if (o == null) throw const ApiException('This account was not found.');
+    return o;
+  }
+
+  @override
+  Future<String> addBusinessMember(String accountId, String email, bool admin) async {
+    calls.add('addBusinessMember $accountId $email ${admin ? 'admin' : 'booker'}');
+    _maybeThrow();
+    return 'added';
+  }
+
+  @override
+  Future<void> removeBusinessMember(String accountId, String userId) async {
+    calls.add('removeBusinessMember $accountId $userId');
+    _maybeThrow();
+  }
+
+  // The desk.
+  final deskAccounts = <DeskAccount>[];
+  int invoiceCount = 0;
+
+  @override
+  Future<List<Journey>> adminJourneys({bool openOnly = true}) async {
+    calls.add('adminJourneys $openOnly');
+    _maybeThrow();
+    return List.of(journeys);
+  }
+
+  @override
+  Future<void> adminQuoteJourney(String journeyId, Map<String, Object?> quote) async {
+    final lines = (quote['lines'] as List).map((l) => '${(l as Map)['label']}=${l['amount_minor']}').join(',');
+    calls.add(
+      'adminQuoteJourney $journeyId ${quote['category']} $lines ${quote['valid_days']}d '
+      'fee=${quote['cancel_fee_minor']} free=${quote['free_cancel_hours']}h${quote['note'] == null ? '' : ' ${quote['note']}'}',
+    );
+    _maybeThrow();
+  }
+
+  @override
+  Future<void> adminWithdrawQuote(String quoteId) async {
+    calls.add('adminWithdrawQuote $quoteId');
+    _maybeThrow();
+  }
+
+  @override
+  Future<void> adminCloseJourney(String journeyId, String note) async {
+    calls.add('adminCloseJourney $journeyId $note');
+    _maybeThrow();
+    if (note.trim().length < 3) throw const ApiException('Say why, so the customer knows.');
+  }
+
+  @override
+  Future<void> adminCompleteJourney(String journeyId) async {
+    calls.add('adminCompleteJourney $journeyId');
+    _maybeThrow();
+  }
+
+  @override
+  Future<List<DeskAccount>> adminBusinessAccounts() async {
+    calls.add('adminBusinessAccounts');
+    _maybeThrow();
+    return List.of(deskAccounts);
+  }
+
+  @override
+  Future<void> adminSetBusinessStatus(String accountId, String status, {String? note, int? termsDays}) async {
+    calls.add(
+      'adminSetBusinessStatus $accountId $status${note == null ? '' : ' $note'}${termsDays == null ? '' : ' ${termsDays}d'}',
+    );
+    _maybeThrow();
+    if (status != 'active' && (note ?? '').trim().length < 3) throw const ApiException('Say why, so they know.');
+  }
+
+  @override
+  Future<String> adminIssueInvoice(String accountId, DateTime periodEnd) async {
+    calls.add('adminIssueInvoice $accountId ${isoDate(periodEnd)}');
+    _maybeThrow();
+    invoiceCount++;
+    return 'CNC-2026-${invoiceCount.toString().padLeft(4, '0')}';
+  }
+
+  @override
+  Future<void> adminMarkInvoicePaid(String invoiceId, String reference) async {
+    calls.add('adminMarkInvoicePaid $invoiceId $reference');
+    _maybeThrow();
+  }
+
+  @override
+  Future<void> adminVoidInvoice(String invoiceId, String reason) async {
+    calls.add('adminVoidInvoice $invoiceId $reason');
+    _maybeThrow();
+  }
 }
 
 /// A quote shaped like `quote_ride`'s answer.
@@ -435,3 +598,75 @@ RideDetail fakeDetail({String id = 'ride-1', RideStatus status = RideStatus.acce
         {'at': DateTime.now().toUtc().toIso8601String(), 'status': 'searching', 'note': 'Booked.'},
       ],
     })!;
+/// A `my_journeys` row.
+Journey fakeJourney({
+  String id = 'j1',
+  JourneyStatus status = JourneyStatus.quoted,
+  List<Map<String, Object?>>? quotes,
+  String? acceptedQuoteId,
+  String? closedNote,
+  String? account,
+}) => Journey.fromJson({
+  'id': id,
+  'occasion': 'wedding',
+  'status': status.db,
+  'pickup': {'label': 'Yorkville Avenue', 'address': '100 Yorkville Ave, Toronto, ON', 'lat': 43.6708, 'lng': -79.3935},
+  'dropoff': {'label': 'Casa Loma', 'address': '1 Austin Terrace, Toronto, ON', 'lat': 43.678, 'lng': -79.4094},
+  'starts_at': DateTime.now().toUtc().add(const Duration(days: 10)).toIso8601String(),
+  'passengers': 8,
+  'bags': 2,
+  'vehicles': 2,
+  'notes': 'Two black SUVs for the bridal party.',
+  'closed_note': closedNote,
+  'accepted_quote_id': acceptedQuoteId,
+  'business_account': account == null ? null : {'id': 'acct-1', 'name': account},
+  'booked_by': 'Avery Lane',
+  'quotes': quotes ?? [fakeJourneyQuote()],
+})!;
+
+/// A quote shaped like `quote_json`.
+Map<String, Object?> fakeJourneyQuote({
+  String id = 'q1',
+  String status = 'open',
+  Minor subtotal = 170000,
+  Minor fee = 50000,
+  String? note = 'Includes gratuity.',
+}) => {
+  'id': id,
+  'category': 'black_suv',
+  'lines': [
+    {'label': 'Two Black SUVs, 6 hours', 'amount_minor': subtotal, 'kind': 'service'},
+    {'label': 'HST 13%', 'amount_minor': taxOn(subtotal, 1300), 'kind': 'tax'},
+  ],
+  'subtotal_minor': subtotal,
+  'tax_minor': taxOn(subtotal, 1300),
+  'total_minor': subtotal + taxOn(subtotal, 1300),
+  'cancel_fee_minor': fee,
+  'free_cancel_hours': 72,
+  'valid_until': DateTime.now().toUtc().add(const Duration(days: 7)).toIso8601String(),
+  'status': status,
+  'note': note,
+};
+
+/// An invoice shaped like the database's.
+Invoice fakeInvoice({String id = 'inv-1', String status = 'issued'}) => Invoice.fromJson({
+  'id': id,
+  'number': 'CNC-2026-0001',
+  'period_start': '2026-11-03',
+  'period_end': '2026-11-30',
+  'lines': [
+    {'label': 'Nov 03 · Yorkville Avenue → Pearson T3 · Avery Lane', 'amount_minor': 10000, 'tax_minor': 1300},
+    {
+      'label': 'Nov 12 · Yorkville Avenue → Union Station · Jamie Cole · cancellation fee',
+      'amount_minor': 2500,
+      'tax_minor': 0,
+    },
+  ],
+  'subtotal_minor': 12500,
+  'tax_minor': 1300,
+  'total_minor': 13800,
+  'status': status,
+  'due_on': '2026-12-30',
+  'paid_reference': status == 'paid' ? 'EFT 1001' : null,
+  'void_reason': status == 'void' ? 'Wrong period' : null,
+})!;

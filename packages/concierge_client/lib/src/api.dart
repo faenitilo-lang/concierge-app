@@ -107,4 +107,37 @@ abstract class ConciergeApi {
 
   /// A link to the file that works for five minutes (the bucket is private).
   Future<String> documentUrl(String filePath);
+
+  // Bespoke journeys.
+  /// Returns the request's id. [key] is kept across retries of the same request.
+  Future<String> requestJourney(JourneyDraft draft, String key);
+  Future<List<Journey>> myJourneys();
+  Future<void> acceptJourneyQuote(String quoteId, Minor expectedTotal);
+  Future<CancelTerms> journeyCancelTerms(String journeyId);
+  Future<Minor> cancelJourney(String journeyId, Minor expectedFee, {String? reason});
+
+  // Business accounts.
+  Future<void> applyBusiness(String name, String billingEmail, String taxNumber);
+  Future<List<BusinessAccountSummary>> myBusinessAccounts();
+  Future<BusinessOverview> businessOverview(String accountId);
+
+  /// added, changed or unchanged.
+  Future<String> addBusinessMember(String accountId, String email, bool admin);
+  Future<void> removeBusinessMember(String accountId, String userId);
+
+  // The desk: journeys, accounts, invoices.
+  Future<List<Journey>> adminJourneys({bool openOnly = true});
+  Future<void> adminQuoteJourney(String journeyId, Map<String, Object?> quote);
+  Future<void> adminWithdrawQuote(String quoteId);
+  Future<void> adminCloseJourney(String journeyId, String note);
+  Future<void> adminCompleteJourney(String journeyId);
+  Future<List<DeskAccount>> adminBusinessAccounts();
+
+  /// status: active, rejected or suspended.
+  Future<void> adminSetBusinessStatus(String accountId, String status, {String? note, int? termsDays});
+
+  /// Returns the new invoice's number.
+  Future<String> adminIssueInvoice(String accountId, DateTime periodEnd);
+  Future<void> adminMarkInvoicePaid(String invoiceId, String reference);
+  Future<void> adminVoidInvoice(String invoiceId, String reason);
 }

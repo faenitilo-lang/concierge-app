@@ -2,14 +2,20 @@ import 'package:concierge_client/concierge_client.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'business_page.dart';
 import 'chauffeurs_page.dart';
+import 'journeys_page.dart';
 import 'partners_page.dart';
 import 'rates_page.dart';
 import 'rides_page.dart';
 
 class AdminApp extends StatelessWidget {
-  const AdminApp({super.key, required this.api, this.openUrl = openInBrowser});
+  const AdminApp({super.key, required this.api, this.openUrl = openInBrowser, this.now, this.pickDate = pickInvoiceEnd});
   final ConciergeApi api;
+
+  /// The clock and the invoice date picker (tests pass their own).
+  final DateTime Function()? now;
+  final InvoiceDatePicker pickDate;
 
   /// Opens a document's short-lived link (tests pass their own).
   final UrlOpener openUrl;
@@ -23,7 +29,7 @@ class AdminApp extends StatelessWidget {
           home: AuthGate(
             api: api,
             signIn: (_) => SignInScreen(api: api, subtitle: 'The CONCIERGE desk.', allowSignUp: false),
-            signedIn: (_) => AdminGate(openUrl: openUrl),
+            signedIn: (_) => AdminGate(openUrl: openUrl, now: now, pickDate: pickDate),
           ),
         ),
       );
@@ -31,8 +37,10 @@ class AdminApp extends StatelessWidget {
 
 /// Only an admin gets past here (the database checks again on every call).
 class AdminGate extends StatefulWidget {
-  const AdminGate({super.key, required this.openUrl});
+  const AdminGate({super.key, required this.openUrl, this.now, this.pickDate = pickInvoiceEnd});
   final UrlOpener openUrl;
+  final DateTime Function()? now;
+  final InvoiceDatePicker pickDate;
   @override
   State<AdminGate> createState() => _AdminGateState();
 }
@@ -64,14 +72,16 @@ class _AdminGateState extends State<AdminGate> {
               ])),
             );
           }
-          return AdminShell(openUrl: widget.openUrl);
+          return AdminShell(openUrl: widget.openUrl, now: widget.now, pickDate: widget.pickDate);
         },
       );
 }
 
 class AdminShell extends StatefulWidget {
-  const AdminShell({super.key, required this.openUrl});
+  const AdminShell({super.key, required this.openUrl, this.now, this.pickDate = pickInvoiceEnd});
   final UrlOpener openUrl;
+  final DateTime Function()? now;
+  final InvoiceDatePicker pickDate;
   @override
   State<AdminShell> createState() => _AdminShellState();
 }
@@ -94,6 +104,8 @@ class _AdminShellState extends State<AdminShell> {
               NavigationRailDestination(icon: Icon(Icons.badge_outlined), label: Text('Chauffeurs')),
               NavigationRailDestination(icon: Icon(Icons.payments_outlined), label: Text('Rates')),
               NavigationRailDestination(icon: Icon(Icons.fact_check_outlined), label: Text('Partners')),
+              NavigationRailDestination(icon: Icon(Icons.auto_awesome_outlined), label: Text('Journeys')),
+              NavigationRailDestination(icon: Icon(Icons.business_outlined), label: Text('Business')),
             ],
           ),
           const VerticalDivider(width: 1),
@@ -101,7 +113,9 @@ class _AdminShellState extends State<AdminShell> {
             0 => const RidesPage(),
             1 => const ChauffeursPage(),
             2 => const RatesPage(),
-            _ => PartnersPage(openUrl: widget.openUrl),
+            3 => PartnersPage(openUrl: widget.openUrl),
+            4 => JourneysPage(now: widget.now),
+            _ => BusinessPage(now: widget.now, pickDate: widget.pickDate),
           }),
         ]),
       );
@@ -155,8 +169,14 @@ Future<void> runAction(BuildContext context, Future<void> Function() action, {St
   final m = ScaffoldMessenger.of(context);
   try {
     await action();
-    if (done != null) m.showSnackBar(SnackBar(content: Text(done)));
+    // The newest result replaces any still showing; a queue would show an old one first.
+    if (done != null) {
+      m
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(done)));
+    }
   } on ApiException catch (e) {
+    m.hideCurrentSnackBar();
     m.showSnackBar(SnackBar(content: Text(e.message, key: const Key('action-error'))));
   }
 }

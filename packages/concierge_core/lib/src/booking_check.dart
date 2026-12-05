@@ -3,7 +3,8 @@ import 'category.dart';
 /// A ride as the customer is filling it in.
 class BookingDraft {
   BookingDraft({this.mode = BookingMode.now, this.kind = BookingKind.trip, this.category = Category.standard,
-      this.pickup, this.dropoff, this.pickupAt, this.hours, this.passengers = 1, this.bags = 0});
+      this.pickup, this.dropoff, this.pickupAt, this.hours, this.passengers = 1, this.bags = 0,
+      this.businessAccountId});
   BookingMode mode;
   BookingKind kind;
   Category category;
@@ -13,6 +14,9 @@ class BookingDraft {
   DateTime? pickupAt;
   int? hours;
   int passengers, bags;
+
+  /// Bill this ride to a business account (null: the customer's own).
+  String? businessAccountId;
 }
 
 enum BookingMode { now, reserve }

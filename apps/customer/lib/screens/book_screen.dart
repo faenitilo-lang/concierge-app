@@ -2,6 +2,7 @@ import 'package:concierge_client/concierge_client.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
+import 'journey_request_screen.dart';
 import 'place_picker.dart';
 import 'ride_screen.dart';
 
@@ -27,7 +28,36 @@ class _BookScreenState extends State<BookScreen> {
   List<String> _problems = const [];
   String? _error;
 
+  List<BusinessAccountSummary> _accounts = const [];
+  bool _accountsAsked = false;
+
   DateTime _now() => (widget.now ?? DateTime.now)();
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_accountsAsked) {
+      _accountsAsked = true;
+      _loadAccounts();
+    }
+  }
+
+  /// Only to offer "Bill to". If it fails the ride is booked personally, which is always possible; the Account tab
+  /// shows the failure.
+  Future<void> _loadAccounts() async {
+    try {
+      final a = await ApiScope.of(context).myBusinessAccounts();
+      if (mounted) setState(() => _accounts = [for (final x in a) if (x.usable) x]);
+    } on ApiException {
+      // Shown on the Account tab.
+    }
+  }
+
+  Future<void> _bespoke() async {
+    final sent = await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (_) => JourneyRequestScreen(accounts: _accounts, now: widget.now)));
+    if (sent == true) widget.onBooked();
+  }
 
   void _change(void Function() f) => setState(() {
         f();
@@ -119,7 +149,15 @@ class _BookScreenState extends State<BookScreen> {
       appBar: AppBar(title: const Wordmark(size: 18)),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 32), children: [
         Text('Where to?', style: Theme.of(context).textTheme.headlineMedium),
-        const SizedBox(height: 18),
+        const SizedBox(height: 8),
+        TextButton.icon(
+          key: const Key('bespoke'),
+          style: TextButton.styleFrom(alignment: Alignment.centerLeft, padding: EdgeInsets.zero),
+          onPressed: _bespoke,
+          icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+          label: const Text('Weddings, airport meet and greet, groups: ask for a quote'),
+        ),
+        const SizedBox(height: 10),
         SegmentedButton<BookingMode>(
           segments: const [
             ButtonSegment(value: BookingMode.now, label: Text('Ride now')),
@@ -169,7 +207,9 @@ class _BookScreenState extends State<BookScreen> {
         for (final cat in Category.values) ...[
           _CarCard(category: cat, selected: cat == c, onTap: () => _change(() {
             d.category = cat;
-            if (d.kind == BookingKind.hourly && (d.hours ?? 0) < minHoursByCategory[cat]!) d.hours = minHoursByCategory[cat];
+            if (d.kind == BookingKind.hourly && (d.hours ?? 0) < minHoursByCategory[cat]!) {
+              d.hours = minHoursByCategory[cat];
+            }
           })),
           const SizedBox(height: 8),
         ],
@@ -179,6 +219,18 @@ class _BookScreenState extends State<BookScreen> {
         if (d.kind == BookingKind.hourly)
           _Stepper(label: 'Hours (minimum $minH)', value: d.hours ?? minH, min: minH, max: 12,
               onChanged: (v) => _change(() => d.hours = v)),
+        if (_accounts.isNotEmpty)
+          DropdownButtonFormField<String?>(
+            key: const Key('bill-to'),
+            isExpanded: true,
+            initialValue: d.businessAccountId,
+            decoration: const InputDecoration(labelText: 'Bill to'),
+            items: [
+              const DropdownMenuItem(value: null, child: Text('Me')),
+              for (final a in _accounts) DropdownMenuItem(value: a.id, child: Text(a.name)),
+            ],
+            onChanged: (v) => _change(() => d.businessAccountId = v),
+          ),
         const SizedBox(height: 20),
         for (final p in _problems)
           Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(p, style: const TextStyle(color: Palette.danger))),

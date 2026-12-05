@@ -3,9 +3,6 @@ import 'package:flutter/material.dart';
 
 import 'app.dart';
 
-const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-String _date(DateTime d) => '${_months[d.month - 1]} ${d.day}, ${d.year}';
-
 /// Opens a link (the browser, in the real app).
 typedef UrlOpener = Future<void> Function(Uri url);
 
@@ -54,7 +51,8 @@ class PartnersPage extends StatelessWidget {
 }
 
 /// Asks the desk why (needed to reject or ask for changes). Null when cancelled.
-Future<String?> askWhy(BuildContext context, String title, String action) async {
+Future<String?> askWhy(BuildContext context, String title, String action,
+    {String label = 'What they need to know (they see this)'}) async {
   final note = TextEditingController();
   final r = await showDialog<String>(
     context: context,
@@ -63,7 +61,7 @@ Future<String?> askWhy(BuildContext context, String title, String action) async 
       content: SizedBox(
         width: 420,
         child: TextField(key: const Key('review-note'), controller: note, maxLines: 3, autofocus: true,
-            decoration: const InputDecoration(labelText: 'What they need to know (they see this)')),
+            decoration: InputDecoration(labelText: label)),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
@@ -97,7 +95,7 @@ class DocumentRow extends StatelessWidget {
           Text(doc.label, style: const TextStyle(fontWeight: FontWeight.w600)),
           if (who.isNotEmpty) Text(who, style: const TextStyle(fontSize: 13)),
           Text(
-              'Expires ${_date(doc.expiresOn)} · ${switch (doc.status) {
+              'Expires ${shortDate(doc.expiresOn)} · ${switch (doc.status) {
                 'pending' => 'waiting for review',
                 'approved' => 'approved',
                 'rejected' => 'not accepted${doc.reviewNote == null ? '' : ': ${doc.reviewNote}'}',

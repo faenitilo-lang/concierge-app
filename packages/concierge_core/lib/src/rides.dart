@@ -31,6 +31,7 @@ Map<String, Object?> draftToJson(BookingDraft d) => {
       if (d.kind == BookingKind.hourly && d.hours != null) 'hours': d.hours,
       'passengers': d.passengers,
       'bags': d.bags,
+      if (d.businessAccountId != null) 'business_account': d.businessAccountId,
     };
 
 /// One row of the `rides` table, for lists.

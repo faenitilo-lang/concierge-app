@@ -3,9 +3,6 @@ import 'package:flutter/material.dart';
 
 import 'pickers.dart';
 
-const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-String shortDate(DateTime d) => '${_months[d.month - 1]} ${d.day}, ${d.year}';
-
 /// What one document's line says: its state, and the expiry when there is one.
 String documentLine(DocumentStatus d, DateTime today) {
   final until = d.expiresOn == null ? '' : shortDate(d.expiresOn!);
