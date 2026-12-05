@@ -28,6 +28,10 @@ cd packages/concierge_core && dart pub get && dart test
 tool/test_db.sh
 ```
 
+```bash
+for d in packages/concierge_client apps/customer apps/chauffeur apps/admin; do (cd $d && flutter test); done
+```
+
 `tool/test_db.sh` needs a local Postgres 15+ (it creates a scratch database `concierge_test`, adds the few parts of
 Supabase the migrations rely on from `tool/supabase_shim.sql`, applies every migration and runs every test).
 

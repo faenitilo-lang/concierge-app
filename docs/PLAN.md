@@ -21,7 +21,7 @@ Each phase ends with something that works end to end and is tested before the ne
 | Phase | What works at the end | Status |
 |---|---|---|
 | 0. Foundation | This repo, plan, shared rules package (`packages/concierge_core`), database test harness | done |
-| 1. Rides | Customer app: sign in, book a ride now or later, see the price first, follow it, cancel with the fee shown, trips. Chauffeur app: go online, receive an offer, accept, en route, arrived, start, complete. Admin web: rides, chauffeurs, vehicles, rates. Database: rates, quotes, bookings, offers, ride states, cancellation fees, audit. | in progress |
+| 1. Rides | Customer app: sign in, book a ride now or later, see the price first, follow it, cancel with the fee shown, trips. Chauffeur app: go online, receive an offer, accept, en route, arrived, start, complete. Admin web: rides, chauffeurs, vehicles, rates. Database: rates, quotes, bookings, offers, ride states, cancellation fees, audit. | built and tested; not yet run against a real Supabase project or on a phone |
 | 1+. Payments and maps | Stripe: card saved, amount authorised at booking, captured at completion, cancellation fee charged, refunds. Google Maps/Routes: real addresses, distance and time, live chauffeur location. Push notifications. | needs accounts (below) |
 | 2. Supply | Providers (owner-drivers, vehicle owners, fleets) join, upload documents, admin approves; vehicle and chauffeur checks per city; pairing of owner and driver; availability. | |
 | 3. Bespoke journeys and business | Quote requests (airport, weddings, corporate, groups), operator quotes, customer accepts and pays; business accounts and invoices. | |

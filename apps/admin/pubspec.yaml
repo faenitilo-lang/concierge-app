@@ -1,0 +1,22 @@
+name: concierge_admin
+description: "CONCIERGE: the admin app."
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.8.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  concierge_client:
+    path: ../../packages/concierge_client
+  supabase_flutter: ^2.10.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
