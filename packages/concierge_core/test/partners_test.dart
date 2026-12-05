@@ -57,10 +57,18 @@ void main() {
     expect(applicationProblem(PartnerKind.chauffeur, 'Sam', '12', ''), 'Enter a phone number the desk can reach you on.');
     expect(applicationProblem(PartnerKind.fleet, 'Sam', '416 555 0101', ''), 'Enter your company\'s name.');
     expect(applicationProblem(PartnerKind.chauffeur, 'Sam', '+1 (416) 555-0101', ''), isNull);
+    expect(applicationProblem(PartnerKind.services, 'Jordan Pike', '416 555 0101', ''), isNull,
+        reason: 'a company name is optional for services');
+    expect(applicationProblem(PartnerKind.services, 'Jordan Pike', '416 555 0101', 'x' * 121), 'Enter your company\'s name.');
+    expect(PartnerKind.services.ownsCars, isFalse);
+    expect(PartnerKind.services.drives, isFalse);
+    expect(const PartnerStatus(role: 'provider', approvedKinds: {PartnerKind.services}).offersServices, isTrue);
+    expect(const PartnerStatus(role: 'provider', approvedKinds: {PartnerKind.services}).ownsCars, isFalse);
   });
 
   group('agrees with the database', () {
-    final sql = File('../../supabase/migrations/20261206100000_supply.sql').readAsStringSync();
+    final sql = File('../../supabase/migrations/20261206100000_supply.sql').readAsStringSync() +
+        File('../../supabase/migrations/20261209100000_addons.sql').readAsStringSync();
     test('kinds, states and sentences', () {
       for (final k in PartnerKind.values) {
         expect(sql, contains("'${k.db}'"));

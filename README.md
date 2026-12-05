@@ -44,6 +44,7 @@ Supabase the migrations rely on from `tool/supabase_shim.sql`, applies every mig
    check it exists under Storage after applying them.
 4. Schedule `select public.dispatch_tick();` every minute (Database > Cron) so unanswered offers move on, and
    `select public.wallet_tick();` every hour so plan months start and weekly schedules book the week ahead.
+   Also schedule `select public.addons_tick();` every five minutes so add-on requests nobody answered in time expire.
 5. Make the first admin in the SQL editor: `update public.profiles set role = 'admin' where id = '<user id>';`
 6. Run an app with `--dart-define=SUPABASE_URL=https://<ref>.supabase.co --dart-define=SUPABASE_ANON_KEY=<anon key>`.
    Only the anon key ever goes in an app.
@@ -72,3 +73,8 @@ Supabase the migrations rely on from `tool/supabase_shim.sql`, applies every mig
   The earning and redemption rates (1 point per dollar; 500 points for CA$25) are sample settings in `app_settings`.
 - **Weekly schedules** book each ride a week ahead through the hourly `wallet_tick`; a ride whose price went up is
   skipped, with the reason, until the customer accepts the new price.
+- **Add-ons** (photo and video, makeup and hair, spa and massage, fitness, chef, butler) are booked with a ride and the
+  partner accepts or declines in the Partner app. The price and HST are recorded with the ride; nothing is charged
+  (Stripe replaces this, phase 1+). Cancelling is free while the partner decides and until a day before the add-on
+  starts; after that the desk cancels it. The documents a service partner needs (professional liability insurance and a
+  background check; a food handler certificate for chef offers) are a starting point to confirm before launch.

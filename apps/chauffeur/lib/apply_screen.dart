@@ -1,7 +1,7 @@
 import 'package:concierge_client/concierge_client.dart';
 import 'package:flutter/material.dart';
 
-/// Apply to drive or to provide cars. Sending again before the desk answers changes the same application.
+/// Apply to drive, to provide cars, or to offer services with rides. Sending again before the desk answers changes the same application.
 class ApplyScreen extends StatefulWidget {
   const ApplyScreen({super.key, this.previous, required this.approved, this.onSent, this.actions = const []});
 
@@ -57,7 +57,7 @@ class _ApplyScreenState extends State<ApplyScreen> {
     });
     try {
       await ApiScope.of(context)
-          .apply(_kind!, _name.text, _phone.text, _kind == PartnerKind.fleet ? _company.text : null);
+          .apply(_kind!, _name.text, _phone.text, _company.text.trim().isNotEmpty && _hasCompany ? _company.text : null);
       if (!mounted) return;
       final onSent = widget.onSent;
       if (onSent != null) {
@@ -72,6 +72,8 @@ class _ApplyScreenState extends State<ApplyScreen> {
     }
   }
 
+  bool get _hasCompany => _kind == PartnerKind.fleet || _kind == PartnerKind.services;
+
   @override
   Widget build(BuildContext context) {
     final kinds = [for (final k in PartnerKind.values) if (!widget.approved.contains(k)) k];
@@ -81,7 +83,7 @@ class _ApplyScreenState extends State<ApplyScreen> {
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 32), children: [
         const Text('How do you want to work with us?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
         const SizedBox(height: 4),
-        const Text('The desk reviews every application and your documents before you can take rides.',
+        const Text('The desk reviews every application and your documents before you can take rides or bookings.',
             style: TextStyle(color: Palette.muted)),
         const SizedBox(height: 16),
         RadioGroup<PartnerKind>(
@@ -102,9 +104,10 @@ class _ApplyScreenState extends State<ApplyScreen> {
             decoration: const InputDecoration(labelText: 'Name customers will see')),
         TextField(key: const Key('phone'), controller: _phone, keyboardType: TextInputType.phone,
             decoration: const InputDecoration(labelText: 'Phone the desk can reach you on')),
-        if (_kind == PartnerKind.fleet)
+        if (_hasCompany)
           TextField(key: const Key('company'), controller: _company, maxLength: 120,
-              decoration: const InputDecoration(labelText: 'Company name')),
+              decoration: InputDecoration(
+                  labelText: _kind == PartnerKind.fleet ? 'Company name' : 'Business name (optional)')),
         if (_error != null)
           Padding(padding: const EdgeInsets.only(top: 12),
               child: Text(_error!, key: const Key('apply-error'), style: const TextStyle(color: Palette.danger))),

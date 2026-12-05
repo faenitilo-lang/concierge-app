@@ -31,6 +31,12 @@ Future<void> reveal(WidgetTester t, Finder f) async {
   await t.pumpAndSettle();
 }
 
+Future<void> typeIn(WidgetTester t, String key, String text) async {
+  await reveal(t, find.byKey(Key(key)));
+  await t.enterText(find.byKey(Key(key)), text);
+  await t.pumpAndSettle();
+}
+
 Future<void> tapOn(WidgetTester t, String key) async {
   await reveal(t, find.byKey(Key(key)));
   await t.tap(find.byKey(Key(key)));
@@ -59,7 +65,7 @@ void main() {
     testWidgets('the form\'s own check speaks first and nothing is sent', (t) async {
       final api = await start(t, FakeApi(userId: 'u'));
       await t.tap(find.byKey(const Key('kind-chauffeur')));
-      await t.enterText(find.byKey(const Key('display-name')), 'Sam Ortiz');
+      await typeIn(t, 'display-name', 'Sam Ortiz');
       await tapOn(t, 'send-application');
       expect(find.text('Enter a phone number the desk can reach you on.'), findsOneWidget);
       expect(api.calls.where((c) => c.startsWith('apply')), isEmpty);
@@ -70,11 +76,11 @@ void main() {
       expect(find.byKey(const Key('company')), findsNothing);
       await t.tap(find.byKey(const Key('kind-fleet')));
       await t.pumpAndSettle();
-      await t.enterText(find.byKey(const Key('display-name')), 'Lakeshore Cars');
-      await t.enterText(find.byKey(const Key('phone')), '416 555 0100');
+      await typeIn(t, 'display-name', 'Lakeshore Cars');
+      await typeIn(t, 'phone', '416 555 0100');
       await tapOn(t, 'send-application');
       expect(find.text('Enter your company\'s name.'), findsOneWidget);
-      await t.enterText(find.byKey(const Key('company')), 'Lakeshore Cars Ltd.');
+      await typeIn(t, 'company', 'Lakeshore Cars Ltd.');
       await tapOn(t, 'send-application');
       expect(api.calls, contains('apply fleet Lakeshore Cars 416 555 0100 Lakeshore Cars Ltd.'));
     });
@@ -83,8 +89,8 @@ void main() {
       final api = FakeApi(userId: 'u');
       await start(t, api);
       await t.tap(find.byKey(const Key('kind-chauffeur')));
-      await t.enterText(find.byKey(const Key('display-name')), 'Sam Ortiz');
-      await t.enterText(find.byKey(const Key('phone')), '416 555 0100');
+      await typeIn(t, 'display-name', 'Sam Ortiz');
+      await typeIn(t, 'phone', '416 555 0100');
       api.partner = PartnerStatus(role: 'customer', application: application(ApplicationStatus.submitted),
           documents: [doc('drivers_licence', 'Driver\'s licence (Ontario G)', DocState.missing)]);
       await tapOn(t, 'send-application');
@@ -104,7 +110,7 @@ void main() {
       await t.tap(find.byKey(const Key('edit-application')));
       await t.pumpAndSettle();
       expect(find.widgetWithText(TextField, 'Sam Ortiz'), findsOneWidget);
-      await t.enterText(find.byKey(const Key('display-name')), 'Samuel Ortiz');
+      await typeIn(t, 'display-name', 'Samuel Ortiz');
       await tapOn(t, 'send-application');
       expect(api.calls, contains('apply chauffeur Samuel Ortiz 416 555 0100'));
       expect(api.calls.where((c) => c == 'partnerStatus').length, 2);

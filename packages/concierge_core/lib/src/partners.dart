@@ -1,6 +1,6 @@
 import 'category.dart';
 
-/// Partners: people who drive or provide cars. Read from `partner_status()` and the desk's functions; tolerant like
+/// Partners: people who drive, provide cars, or offer services booked with rides. Read from `partner_status()` and the desk's functions; tolerant like
 /// the ride readers (a row that cannot be trusted is dropped).
 
 String? _str(Object? v) => v is String && v.isNotEmpty ? v : null;
@@ -15,12 +15,13 @@ enum PartnerKind {
   chauffeur('chauffeur', 'Chauffeur', 'I drive. CONCIERGE or a car owner provides the car.'),
   ownerDriver('owner_driver', 'Owner-driver', 'I drive my own luxury car.'),
   vehicleOwner('vehicle_owner', 'Car owner', 'My cars, driven by CONCIERGE chauffeurs.'),
-  fleet('fleet', 'Fleet', 'A company with several cars and drivers.');
+  fleet('fleet', 'Fleet', 'A company with several cars and drivers.'),
+  services('services', 'Services', 'Photo and video, makeup and hair, spa, fitness, chef or butler, booked with rides.');
 
   const PartnerKind(this.db, this.label, this.line);
   final String db, label, line;
   bool get drives => this == chauffeur || this == ownerDriver;
-  bool get ownsCars => this != chauffeur;
+  bool get ownsCars => this == ownerDriver || this == vehicleOwner || this == fleet;
   static PartnerKind? fromDb(Object? v) {
     for (final k in values) {
       if (k.db == v) return k;
@@ -183,7 +184,7 @@ String? applicationProblem(PartnerKind? kind, String name, String phone, String 
   final n = name.trim();
   if (n.isEmpty || n.length > 60) return 'Enter the name customers will see (up to 60 characters).';
   if (!RegExp(r'^\+?[0-9 ()-]{7,20}$').hasMatch(phone.trim())) return 'Enter a phone number the desk can reach you on.';
-  if (kind == PartnerKind.fleet && (company.trim().isEmpty || company.trim().length > 120)) {
+  if (kind == PartnerKind.fleet && company.trim().isEmpty || company.trim().length > 120) {
     return 'Enter your company\'s name.';
   }
   return null;
@@ -202,6 +203,7 @@ class PartnerStatus {
   final List<AvailabilityWindow> availability;
 
   bool get ownsCars => approvedKinds.any((k) => k.ownsCars);
+  bool get offersServices => approvedKinds.contains(PartnerKind.services);
   bool get isChauffeur => role == 'chauffeur';
   List<DocumentStatus> get personal => [for (final d in documents) if (d.vehicleId == null) d];
   List<DocumentStatus> forVehicle(String id) => [for (final d in documents) if (d.vehicleId == id) d];

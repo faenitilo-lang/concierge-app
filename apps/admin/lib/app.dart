@@ -2,6 +2,7 @@ import 'package:concierge_client/concierge_client.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'addons_page.dart';
 import 'business_page.dart';
 import 'chauffeurs_page.dart';
 import 'journeys_page.dart';
@@ -108,6 +109,7 @@ class _AdminShellState extends State<AdminShell> {
               NavigationRailDestination(icon: Icon(Icons.auto_awesome_outlined), label: Text('Journeys')),
               NavigationRailDestination(icon: Icon(Icons.business_outlined), label: Text('Business')),
               NavigationRailDestination(icon: Icon(Icons.account_balance_wallet_outlined), label: Text('Wallets')),
+              NavigationRailDestination(icon: Icon(Icons.spa_outlined), label: Text('Add-ons')),
             ],
           ),
           const VerticalDivider(width: 1),
@@ -118,7 +120,8 @@ class _AdminShellState extends State<AdminShell> {
             3 => PartnersPage(openUrl: widget.openUrl),
             4 => JourneysPage(now: widget.now),
             5 => BusinessPage(now: widget.now, pickDate: widget.pickDate),
-            _ => const WalletPage(),
+            6 => const WalletPage(),
+            _ => const AddonsPage(),
           }),
         ]),
       );

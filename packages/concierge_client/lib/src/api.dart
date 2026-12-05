@@ -171,4 +171,26 @@ abstract class ConciergeApi {
   Future<void> adminVoidPeriod(String periodId, String reason);
   Future<void> adminGrantCredit(String userId, Minor amount, String note, {int validDays = 365});
   Future<Wallet> adminWallet(String userId);
+
+  // Add-ons: service partners' offers, requests on rides.
+  /// The Partner app's Offers and Requests (`my_service_desk`).
+  Future<ServiceDesk> myServiceDesk();
+
+  /// Returns the offer's id.
+  Future<String> saveOffer(OfferDraft draft);
+
+  /// Returns 'accepted' or 'declined'.
+  Future<String> respondAddon(String addonId, bool accept, {String? reason});
+  Future<void> completeAddon(String addonId);
+
+  /// The customer, the partner (with a reason) or the desk (with a reason). True when it was already cancelled.
+  Future<bool> cancelAddon(String addonId, {String? reason});
+  Future<RideAddons> addonsForRide(String rideId);
+
+  /// [expectedTotal] is the total with tax the customer saw; [key] is kept across retries.
+  Future<({String id, bool already})> requestAddon(String rideId, String offerId, String note, String key,
+      Minor expectedTotal);
+  Future<List<ServiceOffer>> adminOffers();
+  Future<void> adminHideOffer(String offerId, bool hidden, {String? note});
+  Future<List<RideAddon>> adminAddons({bool openOnly = true});
 }

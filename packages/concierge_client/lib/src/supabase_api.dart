@@ -512,4 +512,64 @@ class SupabaseConciergeApi implements ConciergeApi {
   @override
   Future<Wallet> adminWallet(String userId) => _call('load the wallet',
       () async => _wallet(await client.rpc('admin_wallet', params: {'p_user': userId}), 'load the wallet'));
+
+  // Add-ons.
+  @override
+  Future<ServiceDesk> myServiceDesk() => _call('load your offers', () async {
+        final d = ServiceDesk.fromJson(await client.rpc('my_service_desk'));
+        if (d == null) throw const ApiException('Could not load your offers. Try again.');
+        return d;
+      });
+
+  @override
+  Future<String> saveOffer(OfferDraft draft) =>
+      _call('save the offer', () async => (await client.rpc('save_offer', params: {'p': draft.toJson()})) as String);
+
+  @override
+  Future<String> respondAddon(String addonId, bool accept, {String? reason}) =>
+      _call(accept ? 'accept' : 'decline', () async => (await client.rpc('respond_addon',
+          params: {'p_addon': addonId, 'p_accept': accept, 'p_reason': reason})) as String);
+
+  @override
+  Future<void> completeAddon(String addonId) =>
+      _call('mark it done', () => client.rpc('complete_addon', params: {'p_addon': addonId}));
+
+  @override
+  Future<bool> cancelAddon(String addonId, {String? reason}) => _call('cancel the add-on', () async {
+        final r = await client.rpc('cancel_addon', params: {'p_addon': addonId, 'p_reason': reason});
+        return r is Map && r['already'] == true;
+      });
+
+  @override
+  Future<RideAddons> addonsForRide(String rideId) => _call('load the add-ons', () async {
+        final r = RideAddons.fromJson(await client.rpc('addons_for_ride', params: {'p_ride': rideId}));
+        if (r == null) throw const ApiException('Could not load the add-ons. Try again.');
+        return r;
+      });
+
+  @override
+  Future<({String id, bool already})> requestAddon(String rideId, String offerId, String note, String key,
+          Minor expectedTotal) =>
+      _call('send the request', () async {
+        final r = await client.rpc('request_addon', params: {'p_ride': rideId, 'p_offer': offerId, 'p_note': note,
+          'p_idempotency_key': key, 'p_expected_total_minor': expectedTotal});
+        if (r is! Map || r['id'] is! String) throw const ApiException('Could not send the request. Try again.');
+        return (id: r['id'] as String, already: r['already'] == true);
+      });
+
+  @override
+  Future<List<ServiceOffer>> adminOffers() => _call('load the offers', () async {
+        final r = await client.rpc('admin_offers');
+        return [for (final o in (r is List ? r : const [])) ?ServiceOffer.fromJson(o)];
+      });
+
+  @override
+  Future<void> adminHideOffer(String offerId, bool hidden, {String? note}) => _call(hidden ? 'hide the offer' : 'show the offer',
+      () => client.rpc('admin_hide_offer', params: {'p_offer': offerId, 'p_hidden': hidden, 'p_note': note}));
+
+  @override
+  Future<List<RideAddon>> adminAddons({bool openOnly = true}) => _call('load the add-ons', () async {
+        final r = await client.rpc('admin_addons', params: {'p_open_only': openOnly});
+        return [for (final a in (r is List ? r : const [])) ?RideAddon.fromJson(a)];
+      });
 }

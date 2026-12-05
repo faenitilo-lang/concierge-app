@@ -4,8 +4,10 @@ import 'package:concierge_client/concierge_client.dart';
 import 'package:flutter/material.dart';
 
 import '../app.dart';
+import 'addons_screens.dart';
 
-/// One ride: where it stands, the chauffeur and car, the price, the history, and cancelling (fee shown first).
+/// One ride: where it stands, the chauffeur and car, the price, its add-ons, the history, and cancelling (fee shown
+/// first).
 class RideScreen extends StatefulWidget {
   const RideScreen({super.key, required this.rideId});
   final String rideId;
@@ -127,6 +129,7 @@ class _RideScreenState extends State<RideScreen> {
                 ],
                 const SizedBox(height: 8),
                 const StandInNote('Payment is not connected yet: nothing has been charged.'),
+                RideAddonsSection(rideId: widget.rideId),
                 const SizedBox(height: 24),
                 const Eyebrow('History'),
                 for (final e in r.events.reversed)

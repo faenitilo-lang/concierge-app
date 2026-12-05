@@ -729,7 +729,259 @@ class FakeApi implements ConciergeApi {
     if (w == null) throw const ApiException('That person was not found.');
     return w;
   }
+
+  // Add-ons. The partner's desk and each ride's add-ons are kept as rows and change the way the database's would.
+  bool serviceApproved = true;
+  List<String> serviceMissing = [];
+  final offerRows = <Map<String, Object?>>[];
+  final requestRows = <Map<String, Object?>>[];
+  final rideAddonRows = <String, Map<String, Object?>>{};
+  final addonKeys = <String>[];
+
+  @override
+  Future<ServiceDesk> myServiceDesk() async {
+    calls.add('myServiceDesk');
+    _maybeThrow();
+    return ServiceDesk.fromJson({
+      'approved': serviceApproved,
+      'missing': serviceMissing,
+      'offers': offerRows,
+      'requests': requestRows,
+    })!;
+  }
+
+  @override
+  Future<String> saveOffer(OfferDraft draft) async {
+    final j = draft.toJson();
+    calls.add('saveOffer ${[for (final e in j.entries) '${e.key}=${e.value}'].join(' ')}');
+    _maybeThrow();
+    if (!serviceApproved) throw const ApiException('Offers are added once your application for services is approved.');
+    final problem = offerProblem(draft);
+    if (problem != null) throw ApiException(problem);
+    final id = draft.id ?? 'offer-${offerRows.length + 1}';
+    offerRows.removeWhere((o) => o['id'] == id);
+    offerRows.add({...j, 'id': id, 'hidden_by_desk': false, 'missing': <String>[]});
+    return id;
+  }
+
+  Map<String, Object?> _request(String id) => requestRows.firstWhere((r) => r['id'] == id,
+      orElse: () => throw const ApiException('This request was not found.'));
+
+  @override
+  Future<String> respondAddon(String addonId, bool accept, {String? reason}) async {
+    calls.add('respondAddon $addonId $accept${reason == null ? '' : ' $reason'}');
+    _maybeThrow();
+    final r = _request(addonId);
+    if (r['status'] == 'accepted' && accept) return 'accepted';
+    if (r['status'] == 'declined' && !accept) return 'declined';
+    if (r['status'] != 'requested') throw const ApiException('This request is no longer open.');
+    r['status'] = accept ? 'accepted' : 'declined';
+    if (!accept) r['decline_reason'] = reason == null || reason.trim().isEmpty ? null : reason.trim();
+    return r['status'] as String;
+  }
+
+  @override
+  Future<void> completeAddon(String addonId) async {
+    calls.add('completeAddon $addonId');
+    _maybeThrow();
+    final r = _request(addonId);
+    if (r['status'] == 'completed') return;
+    if (r['status'] != 'accepted') throw const ApiException('Only an accepted add-on can be marked done.');
+    if (r['can_complete'] != true) throw const ApiException('You can mark it done once it has started.');
+    r['status'] = 'completed';
+  }
+
+  @override
+  Future<bool> cancelAddon(String addonId, {String? reason}) async {
+    calls.add('cancelAddon $addonId${reason == null ? '' : ' $reason'}');
+    _maybeThrow();
+    final mine = [for (final x in rideAddonRows.values) ...(x['addons'] as List).cast<Map<String, Object?>>()];
+    final r = mine.where((a) => a['id'] == addonId).firstOrNull ??
+        requestRows.where((a) => a['id'] == addonId).firstOrNull ??
+        (role == 'admin' ? deskAddonRows.where((a) => a['id'] == addonId).firstOrNull : null);
+    if (r == null) throw const ApiException('This add-on was not found.');
+    if (r['status'] == 'cancelled') return true;
+    if (r['status'] != 'requested' && r['status'] != 'accepted') {
+      throw const ApiException('This add-on is no longer open.');
+    }
+    final customer = mine.contains(r);
+    if (customer && r['can_cancel'] != true) throw ApiException('${r['cancel_message']}');
+    if ((!customer || role == 'admin') && (reason ?? '').trim().length < 3) {
+      throw const ApiException('Say why, so the customer knows.');
+    }
+    r['status'] = 'cancelled';
+    r['cancelled_by'] = role == 'admin' ? 'admin' : customer ? 'customer' : 'provider';
+    r['cancel_reason'] = reason?.trim();
+    r['can_cancel'] = false;
+    r['cancel_message'] = null;
+    return false;
+  }
+
+  @override
+  Future<RideAddons> addonsForRide(String rideId) async {
+    calls.add('addonsForRide $rideId');
+    _maybeThrow();
+    // A ride with nothing set up here can take nothing (as a finished ride would answer).
+    return RideAddons.fromJson(rideAddonRows[rideId] ?? const {'can_add': false})!;
+  }
+
+  @override
+  Future<({String id, bool already})> requestAddon(String rideId, String offerId, String note, String key,
+      Minor expectedTotal) async {
+    calls.add('requestAddon $rideId $offerId $key $expectedTotal${note.isEmpty ? '' : ' $note'}');
+    _maybeThrow();
+    final i = addonKeys.indexOf(key);
+    if (i >= 0) return (id: 'addon-${i + 1}', already: true);
+    final ride = rideAddonRows[rideId];
+    if (ride == null) throw const ApiException('This ride was not found.');
+    final offers = (ride['offers'] as List).cast<Map<String, Object?>>();
+    final o = offers.where((x) => x['id'] == offerId).firstOrNull;
+    if (o == null) throw const ApiException('This offer is not available any more.');
+    if (addonNoteProblem(note) case final p?) throw ApiException(p);
+    if (o['total_minor'] != expectedTotal) {
+      throw ApiException('The price is now ${formatCad(o['total_minor'] as int)}. Check it and try again.');
+    }
+    addonKeys.add(key);
+    final id = 'addon-${addonKeys.length}';
+    offers.remove(o);
+    (ride['addons'] as List).add(fakeAddonRow(id: id, rideId: rideId, offerId: offerId, title: o['title'] as String,
+        note: note.trim().isEmpty ? null : note.trim()));
+    return (id: id, already: false);
+  }
+
+  final deskOfferRows = <Map<String, Object?>>[];
+  final deskAddonRows = <Map<String, Object?>>[];
+
+  @override
+  Future<List<ServiceOffer>> adminOffers() async {
+    calls.add('adminOffers');
+    _maybeThrow();
+    return [for (final o in deskOfferRows) ?ServiceOffer.fromJson(o)];
+  }
+
+  @override
+  Future<void> adminHideOffer(String offerId, bool hidden, {String? note}) async {
+    calls.add('adminHideOffer $offerId $hidden${note == null ? '' : ' $note'}');
+    _maybeThrow();
+    if (hidden && (note ?? '').trim().length < 3) throw const ApiException('Say why, so the partner knows.');
+    final o = deskOfferRows.where((x) => x['id'] == offerId).firstOrNull;
+    if (o == null) throw const ApiException('That offer was not found.');
+    o['hidden_by_desk'] = hidden;
+    o['hidden_note'] = hidden ? note!.trim() : null;
+  }
+
+  @override
+  Future<List<RideAddon>> adminAddons({bool openOnly = true}) async {
+    calls.add('adminAddons $openOnly');
+    _maybeThrow();
+    return [
+      for (final a in deskAddonRows)
+        if (!openOnly || a['status'] == 'requested' || a['status'] == 'accepted') ?RideAddon.fromJson(a),
+    ];
+  }
 }
+
+/// An offer shaped like `offer_json` (with what it still needs, and the desk's fields).
+Map<String, Object?> fakeOfferRow({
+  String id = 'offer-1',
+  String category = 'photo_video',
+  String title = 'Arrival portraits',
+  int price = 30000,
+  int duration = 60,
+  int notice = 24,
+  String place = 'dropoff',
+  bool active = true,
+  bool hidden = false,
+  String? hiddenNote,
+  List<String> missing = const [],
+  String? provider,
+  int openRequests = 0,
+}) => {
+  'id': id,
+  'category': category,
+  'title': title,
+  'description': 'Twenty edited photos.',
+  'price_minor': price,
+  'duration_minutes': duration,
+  'min_notice_hours': notice,
+  'place': place,
+  'active': active,
+  'hidden_by_desk': hidden,
+  'hidden_note': hiddenNote,
+  'missing': missing,
+  'provider_name': provider,
+  'provider_email': provider == null ? null : 'studio@example.com',
+  'open_requests': openRequests,
+};
+
+/// An offer as `addons_for_ride` lists it for one ride.
+Map<String, Object?> fakeOptionRow({
+  String id = 'offer-1',
+  String category = 'photo_video',
+  String title = 'Arrival portraits',
+  String provider = 'Pike Studio',
+  String place = 'dropoff',
+  int price = 30000,
+  int? total,
+}) => {
+  'id': id,
+  'category': category,
+  'title': title,
+  'description': 'Twenty edited photos.',
+  'provider_name': provider,
+  'place': place,
+  'starts_at': '2026-12-08T00:40:00Z',
+  'ends_at': '2026-12-08T01:40:00Z',
+  'duration_minutes': 60,
+  'price_minor': price,
+  'tax_minor': taxOn(price, 1300),
+  'total_minor': total ?? price + taxOn(price, 1300),
+};
+
+/// An add-on shaped like `addon_json` (the customer's side unless [customer] is given).
+Map<String, Object?> fakeAddonRow({
+  String id = 'addon-1',
+  String rideId = 'ride-1',
+  String offerId = 'offer-1',
+  String title = 'Arrival portraits',
+  String status = 'requested',
+  String? note,
+  bool canCancel = true,
+  String? cancelMessage = 'Cancelling is free.',
+  String? customer,
+  bool canComplete = false,
+  String? declineReason,
+  String? cancelReason,
+  String? cancelledBy,
+}) => {
+  'id': id,
+  'ride_id': rideId,
+  'offer_id': offerId,
+  'category': 'photo_video',
+  'title': title,
+  'provider_name': 'Pike Studio',
+  'place': 'dropoff',
+  'address': {'label': 'Pearson T3', 'address': '6301 Silver Dart Dr'},
+  'starts_at': '2026-12-08T00:40:00Z',
+  'ends_at': '2026-12-08T01:40:00Z',
+  'price_minor': 30000,
+  'tax_minor': 3900,
+  'total_minor': 33900,
+  'note': note,
+  'status': status,
+  'respond_by': '2026-12-06T20:00:00Z',
+  'decline_reason': declineReason,
+  'cancelled_by': cancelledBy,
+  'cancel_reason': cancelReason,
+  'can_cancel': (status == 'requested' || status == 'accepted') && canCancel,
+  'cancel_message': status == 'requested' || status == 'accepted' ? cancelMessage : null,
+  'customer_first_name': customer,
+  'ride_status': customer == null ? null : 'accepted',
+  'can_complete': canComplete,
+  'customer_name': customer == null ? null : '$customer Lane',
+  'customer_email': customer == null ? null : 'avery@example.com',
+  'provider_email': customer == null ? null : 'studio@example.com',
+};
 
 /// A `plan_json` answer (the desk's has subscribers).
 Map<String, Object?> fakePlanRow({
