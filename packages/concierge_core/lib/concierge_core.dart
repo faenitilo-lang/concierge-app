@@ -1,0 +1,11 @@
+/// Shared rules for the CONCIERGE apps. The server (Supabase) decides prices,
+/// permissions and state changes; this package only describes them the same way
+/// in every app, and checks a booking before it is sent.
+library;
+
+export 'src/money.dart';
+export 'src/category.dart';
+export 'src/ride_status.dart';
+export 'src/quote.dart';
+export 'src/toronto_time.dart';
+export 'src/booking_check.dart';

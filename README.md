@@ -1,0 +1,48 @@
+# CONCIERGE
+
+The real CONCIERGE apps: luxury chauffeur rides first, then the rest of the marketplace phase by phase
+(see [docs/PLAN.md](docs/PLAN.md)). Separate from BottlesUp: its own code and its own Supabase project.
+
+```
+packages/concierge_core   pure Dart rules shared by every app (money, car classes, ride states, quotes, Toronto time)
+apps/customer             Flutter: the customer app (iPhone, Android)
+apps/chauffeur            Flutter: the chauffeur app
+apps/admin                Flutter web: the desk (rides, chauffeurs, cars, rates)
+supabase/migrations       the database: tables, row level security, and every function the apps call
+supabase/tests            SQL tests of those functions, run on a plain Postgres by tool/test_db.sh
+```
+
+## The rule everything follows
+
+The database decides. Prices (`quote_ride`), bookings (`book_ride`), offers to chauffeurs, every ride state change,
+cancellation fees and admin changes are SQL functions that check who is asking. The apps read and call them; they never
+work out a price or decide who may do what. Money is whole cents; times are instants shown in Toronto time.
+
+## Running the checks
+
+```bash
+cd packages/concierge_core && dart pub get && dart test
+```
+
+```bash
+tool/test_db.sh
+```
+
+`tool/test_db.sh` needs a local Postgres 15+ (it creates a scratch database `concierge_test`, adds the few parts of
+Supabase the migrations rely on from `tool/supabase_shim.sql`, applies every migration and runs every test).
+
+## Connecting a real Supabase project
+
+1. Create a new Supabase project for CONCIERGE (never the BottlesUp one).
+2. Apply `supabase/migrations/*.sql` in order (`supabase db push`, or paste into the SQL editor).
+3. Schedule `select public.dispatch_tick();` every minute (Database > Cron) so unanswered offers move on.
+4. Make the first admin in the SQL editor: `update public.profiles set role = 'admin' where id = '<user id>';`
+5. Run an app with `--dart-define=SUPABASE_URL=https://<ref>.supabase.co --dart-define=SUPABASE_ANON_KEY=<anon key>`.
+   Only the anon key ever goes in an app.
+
+## Stand-ins until the real providers are connected
+
+- **Distance and time** are the straight line between the two points times 1.3, labelled "estimated" on every quote.
+  Google Routes replaces it (phase 1+).
+- **Payment**: amounts are recorded (fare, cancellation fee), nothing is charged. Stripe replaces it (phase 1+).
+- **Rates** are the prototype's sample rates; change them in the admin app.

@@ -1,0 +1,15 @@
+name: concierge_core
+description: Shared rules for the CONCIERGE apps (statuses, categories, money, Toronto time, booking checks). No Flutter, no network.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  timezone: ^0.10.0
+  intl: ^0.20.2
+
+dev_dependencies:
+  test: ^1.25.0
+  lints: ^5.1.1

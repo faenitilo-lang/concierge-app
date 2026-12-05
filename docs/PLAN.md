@@ -1,0 +1,39 @@
+# CONCIERGE: the real app, phase by phase
+
+The prototype (`concierge-web`, the single-page demo) shows what CONCIERGE does. This project builds it for real:
+**Flutter** apps for iPhone and Android, a **Flutter web** admin, and **Supabase** (Postgres with row level security,
+Auth, Storage, Edge Functions) as the backend. It is a separate project with its own Supabase project; nothing here
+reads or writes BottlesUp's code or database.
+
+Each phase ends with something that works end to end and is tested before the next starts.
+
+## Principles
+
+- **The server decides.** Prices, who may see or change what, and every ride state change are decided in the database
+  (SQL functions and row level security). The apps only display the answer and ask.
+- **Money is whole cents** (`bigint`), CAD, tax in basis points. Never floating point.
+- **Times are instants** (`timestamptz`); they are shown in Toronto time (`America/Toronto`).
+- **Nothing is real until it is.** Payment, maps, messages and partner bookings sit behind interfaces with a clearly
+  labelled stand-in until the real provider is connected.
+
+## Phases
+
+| Phase | What works at the end | Status |
+|---|---|---|
+| 0. Foundation | This repo, plan, shared rules package (`packages/concierge_core`), database test harness | done |
+| 1. Rides | Customer app: sign in, book a ride now or later, see the price first, follow it, cancel with the fee shown, trips. Chauffeur app: go online, receive an offer, accept, en route, arrived, start, complete. Admin web: rides, chauffeurs, vehicles, rates. Database: rates, quotes, bookings, offers, ride states, cancellation fees, audit. | in progress |
+| 1+. Payments and maps | Stripe: card saved, amount authorised at booking, captured at completion, cancellation fee charged, refunds. Google Maps/Routes: real addresses, distance and time, live chauffeur location. Push notifications. | needs accounts (below) |
+| 2. Supply | Providers (owner-drivers, vehicle owners, fleets) join, upload documents, admin approves; vehicle and chauffeur checks per city; pairing of owner and driver; availability. | |
+| 3. Bespoke journeys and business | Quote requests (airport, weddings, corporate, groups), operator quotes, customer accepts and pays; business accounts and invoices. | |
+| 4. Wallet | Rewards points, monthly plans with credits, weekly schedules. | |
+| 5. Add-ons | Partners and offers (photo and video, makeup and hair, spa and massage, fitness, chef, butler); booked with a ride, partner accepts. | |
+| 6. Travel | Stays, villas, yachts, hotels and flights through supplier agreements or APIs; hosts accept requests. | |
+| 7. Concierge chat | Chat in the app and on the website: an AI concierge (Claude API) that prepares bookings, and a human desk. BottlesUp events linked to rides. | |
+| 8. Launch | Store listings, privacy and terms, licensing in Toronto (and TICO if selling travel), monitoring, support. | |
+
+## What only you can provide
+
+- A **new Supabase project** for CONCIERGE (not the BottlesUp one), and its URL and anon key.
+- A **Stripe** account (test mode first), a **Google Maps Platform** key, **Apple** and **Google Play** developer accounts.
+- Rates, cancellation rules and the city's licensing requirements (the sample rates from the prototype are placeholders).
+- The legal text (terms, privacy).
