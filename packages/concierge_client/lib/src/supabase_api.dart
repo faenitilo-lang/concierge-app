@@ -1,0 +1,222 @@
+import 'dart:async';
+import 'dart:developer' as dev;
+
+import 'package:concierge_core/concierge_core.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'api.dart';
+
+const _rideColumns =
+    'id,status,category,kind,mode,pickup,dropoff,hours,pickup_at,total_minor,final_total_minor,cancellation_charged_minor';
+
+/// Every call to the CONCIERGE database, as the signed-in person. The database checks who may do what.
+class SupabaseConciergeApi implements ConciergeApi {
+  SupabaseConciergeApi(this.client);
+  final SupabaseClient client;
+
+  Future<T> _call<T>(String what, Future<T> Function() run) async {
+    try {
+      return await run();
+    } on PostgrestException catch (e) {
+      if (e.code == 'P0001') throw ApiException(e.message);
+      if (e.code == 'PGRST202' || e.code == '42883' || e.code == 'PGRST205') {
+        throw const ApiException('This is not set up on this server yet.', notSetUp: true);
+      }
+      dev.log('$what failed: ${e.code} ${e.message}', name: 'concierge');
+      throw ApiException('Could not $what. Try again.');
+    } on AuthException catch (e) {
+      dev.log('$what failed: ${e.statusCode} ${e.message}', name: 'concierge');
+      throw ApiException(_authSentence(e.message, what));
+    } on ApiException {
+      rethrow;
+    } catch (e) {
+      dev.log('$what failed: $e', name: 'concierge');
+      throw ApiException('Could not $what. Check your connection and try again.');
+    }
+  }
+
+  static String _authSentence(String m, String what) {
+    final t = m.toLowerCase();
+    if (t.contains('invalid login')) return 'That email and password do not match.';
+    if (t.contains('already registered')) return 'There is already an account with that email. Sign in instead.';
+    if (t.contains('password')) return 'Choose a password of at least 8 characters.';
+    if (t.contains('email not confirmed')) return 'Confirm your email first: open the link we sent you.';
+    return 'Could not $what. Try again.';
+  }
+
+  Object? _rpcResult(Object? v) => v;
+
+  // Signing in.
+  @override
+  String? get userId => client.auth.currentUser?.id;
+  @override
+  Stream<String?> get userChanges => client.auth.onAuthStateChange.map((s) => s.session?.user.id);
+  @override
+  Future<void> signIn(String email, String password) =>
+      _call('sign in', () => client.auth.signInWithPassword(email: email.trim(), password: password));
+  @override
+  Future<void> signUp(String email, String password, String fullName) => _call('create your account',
+      () => client.auth.signUp(email: email.trim(), password: password, data: {'full_name': fullName.trim()}));
+  @override
+  Future<void> signOut() => _call('sign out', () => client.auth.signOut());
+  @override
+  Future<String?> myRole() => _call('load your account', () async => (await client.rpc('my_role')) as String?);
+
+  // Customer.
+  @override
+  Future<Quote> quote(BookingDraft draft) => _call('get a price', () async {
+        final q = Quote.fromJson(_rpcResult(await client.rpc('quote_ride', params: {'p': draftToJson(draft)})));
+        if (q == null) throw const ApiException('Could not get a price. Try again.');
+        return q;
+      });
+
+  @override
+  Future<({String rideId, bool already})> book(BookingDraft draft, String idempotencyKey, Minor expectedTotal) =>
+      _call('book', () async {
+        final r = await client.rpc('book_ride', params: {
+          'p': draftToJson(draft),
+          'p_idempotency_key': idempotencyKey,
+          'p_expected_total_minor': expectedTotal,
+        });
+        if (r is! Map || r['ride_id'] is! String) throw const ApiException('Could not book. Try again.');
+        return (rideId: r['ride_id'] as String, already: r['already'] == true);
+      });
+
+  @override
+  Future<List<RideSummary>> myRides() => _call('load your trips', () async => RideSummary.listFrom(await client
+      .from('rides')
+      .select(_rideColumns)
+      .eq('customer_id', userId ?? '')
+      .order('pickup_at', ascending: false)
+      .limit(200)));
+
+  @override
+  Future<RideDetail> rideDetail(String rideId) => _call('load this ride', () async {
+        final d = RideDetail.fromJson(await client.rpc('ride_detail', params: {'p_ride': rideId}));
+        if (d == null) throw const ApiException('Could not load this ride. Try again.');
+        return d;
+      });
+
+  @override
+  Future<CancelTerms> cancelTerms(String rideId) => _call('check the cancellation fee', () async {
+        final t = CancelTerms.fromJson(await client.rpc('cancel_terms', params: {'p_ride': rideId}));
+        if (t == null) throw const ApiException('Could not check the cancellation fee. Try again.');
+        return t;
+      });
+
+  @override
+  Future<Minor> cancel(String rideId, Minor expectedFee, {String? reason}) => _call('cancel', () async {
+        final r = await client.rpc('cancel_ride',
+            params: {'p_ride': rideId, 'p_expected_fee_minor': expectedFee, 'p_reason': reason});
+        return (r is Map && r['fee_minor'] is int) ? r['fee_minor'] as int : expectedFee;
+      });
+
+  // Chauffeur.
+  @override
+  Future<ChauffeurMe?> chauffeurMe() => _call('load your account', () async =>
+      ChauffeurMe.fromRow(await client.from('chauffeurs').select('id,display_name,approved,online').eq('id', userId ?? '').maybeSingle()));
+
+  @override
+  Future<void> setOnline(bool online, {double? lat, double? lng}) => _call(online ? 'go online' : 'go offline',
+      () => client.rpc('set_online', params: {'p_online': online, 'p_lat': lat, 'p_lng': lng}));
+
+  @override
+  Future<List<OfferView>> myOffers() => _call('load your offers', () async {
+        final offers = [
+          for (final o in await client.from('offers').select('id,ride_id,status,expires_at')
+              .eq('chauffeur_id', userId ?? '').eq('status', 'pending').order('expires_at')) ?Offer.fromRow(o)
+        ];
+        if (offers.isEmpty) return <OfferView>[];
+        final rides = RideSummary.listFrom(
+            await client.from('rides').select(_rideColumns).inFilter('id', [for (final o in offers) o.rideId]));
+        final byId = {for (final r in rides) r.id: r};
+        return [for (final o in offers) if (byId[o.rideId] != null) OfferView(o, byId[o.rideId]!)];
+      });
+
+  @override
+  Future<({String status, String? message})> respondOffer(String offerId, bool accept) =>
+      _call(accept ? 'accept' : 'decline', () async {
+        final r = await client.rpc('respond_offer', params: {'p_offer': offerId, 'p_accept': accept});
+        if (r is! Map || r['status'] is! String) throw const ApiException('Could not answer the offer. Try again.');
+        return (status: r['status'] as String, message: r['message'] as String?);
+      });
+
+  @override
+  Future<List<RideSummary>> myDrives() => _call('load your rides', () async => RideSummary.listFrom(await client
+      .from('rides')
+      .select(_rideColumns)
+      .eq('chauffeur_id', userId ?? '')
+      .order('pickup_at')
+      .limit(200)));
+
+  @override
+  Future<void> advance(String rideId, RideStatus to) =>
+      _call('move the ride on', () => client.rpc('advance_ride', params: {'p_ride': rideId, 'p_to': to.db}));
+
+  @override
+  Future<void> withdraw(String rideId, String reason) =>
+      _call('give the ride back', () => client.rpc('withdraw_from_ride', params: {'p_ride': rideId, 'p_reason': reason}));
+
+  // Admin.
+  @override
+  Future<List<Rate>> rates() => _call('load the rates',
+      () async => [for (final r in await client.from('rates').select().order('category')) ?Rate.fromRow(r)]);
+
+  @override
+  Future<void> setRate(Category category, Map<String, Object> changes) =>
+      _call('save the rate', () => client.rpc('admin_set_rate', params: {'p_category': category.db, 'p': changes}));
+
+  @override
+  Future<List<ChauffeurAdmin>> chauffeurs() => _call('load the chauffeurs', () async {
+        final rows = await client.rpc('admin_chauffeurs');
+        return [
+          for (final c in (rows is List ? rows : const []))
+            if (c is Map && c['id'] is String && c['display_name'] is String)
+              ChauffeurAdmin(
+                id: c['id'] as String,
+                name: c['display_name'] as String,
+                approved: c['approved'] == true,
+                online: c['online'] == true,
+                vehicleId: (c['vehicle'] as Map?)?['id'] as String?,
+                vehicleLine: c['vehicle'] is Map
+                    ? '${c['vehicle']['colour']} ${c['vehicle']['make']} ${c['vehicle']['model']} · ${c['vehicle']['plate']}'
+                    : null,
+                vehicleCategory: Category.fromDb((c['vehicle'] as Map?)?['category'] as String?),
+                vehicleApproved: (c['vehicle'] as Map?)?['approved'] == true,
+              ),
+        ];
+      });
+
+  @override
+  Future<List<RideSummary>> allRides({int limit = 200}) => _call('load the rides', () async =>
+      RideSummary.listFrom(await client.from('rides').select(_rideColumns).order('pickup_at', ascending: false).limit(limit)));
+
+  @override
+  Future<Person?> findPerson(String email) => _call('find that person', () async {
+        final r = await client.rpc('admin_find_person', params: {'p_email': email});
+        if (r is! Map || r['id'] is! String) return null;
+        return Person(r['id'] as String, r['full_name'] as String?, (r['role'] as String?) ?? 'customer');
+      });
+
+  @override
+  Future<void> makeChauffeur(String userId, String displayName) => _call('make them a chauffeur',
+      () => client.rpc('admin_make_chauffeur', params: {'p_user': userId, 'p_display_name': displayName}));
+
+  @override
+  Future<void> approveChauffeur(String chauffeurId, bool approved) => _call('save',
+      () => client.rpc('admin_approve_chauffeur', params: {'p_chauffeur': chauffeurId, 'p_approved': approved}));
+
+  @override
+  Future<String> saveVehicle(Map<String, Object?> vehicle) =>
+      _call('save the car', () async => (await client.rpc('admin_save_vehicle', params: {'p': vehicle})) as String);
+
+  @override
+  Future<void> approveVehicle(String vehicleId, bool approved) => _call('save',
+      () => client.rpc('admin_approve_vehicle', params: {'p_vehicle': vehicleId, 'p_approved': approved}));
+
+  @override
+  Future<RideStatus?> dispatch(String rideId) => _call('send the ride out', () async {
+        final r = await client.rpc('admin_dispatch', params: {'p_ride': rideId});
+        return r is Map ? RideStatus.fromDb(r['status'] as String?) : null;
+      });
+}

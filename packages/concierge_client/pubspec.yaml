@@ -1,0 +1,21 @@
+name: concierge_client
+description: "CONCIERGE: the calls to the database, the look, and widgets shared by the customer, chauffeur and admin apps."
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.8.0
+  flutter: ">=3.32.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  concierge_core:
+    path: ../concierge_core
+  supabase_flutter: ^2.10.1
+  uuid: ^4.5.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0

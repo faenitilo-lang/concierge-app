@@ -1,4 +1,4 @@
-/// The car classes. The ids are the database's (`ride_category` enum).
+/// The car classes. The ids are the database's (`rates.category`).
 enum Category {
   blackSuv('black_suv', 'Black SUV', 'Our standard. A black full-size luxury SUV with a professional chauffeur.',
       'Cadillac Escalade, Chevrolet Suburban Premier, GMC Yukon Denali or comparable', 6, 6),

@@ -1,0 +1,293 @@
+import 'package:concierge_client/concierge_client.dart';
+import 'package:flutter/material.dart';
+import 'package:uuid/uuid.dart';
+
+import 'place_picker.dart';
+import 'ride_screen.dart';
+
+/// Book a ride: where, which car, when; the database prices it; the customer books exactly that price.
+class BookScreen extends StatefulWidget {
+  const BookScreen({super.key, required this.onBooked, this.now});
+  final VoidCallback onBooked;
+
+  /// The clock (tests pass one).
+  final DateTime Function()? now;
+  @override
+  State<BookScreen> createState() => _BookScreenState();
+}
+
+class _BookScreenState extends State<BookScreen> {
+  final _draft = BookingDraft();
+  Quote? _quote;
+
+  /// One key per booking attempt: kept across retries of the same draft (so a lost answer never books twice),
+  /// replaced whenever the draft changes or a booking succeeds.
+  String _key = const Uuid().v4();
+  bool _busy = false;
+  List<String> _problems = const [];
+  String? _error;
+
+  DateTime _now() => (widget.now ?? DateTime.now)();
+
+  void _change(void Function() f) => setState(() {
+        f();
+        _quote = null;
+        _problems = const [];
+        _error = null;
+        _key = const Uuid().v4();
+      });
+
+  Future<void> _price() async {
+    if (_busy) return;
+    final problems = bookingProblems(_draft, now: _now());
+    if (problems.isNotEmpty) return setState(() => _problems = problems);
+    setState(() {
+      _busy = true;
+      _error = null;
+      _problems = const [];
+    });
+    final api = ApiScope.of(context);
+    try {
+      final q = await api.quote(_draft);
+      if (!mounted) return;
+      setState(() {
+        if (q.bookable) {
+          _quote = q;
+        } else {
+          _problems = q.errors;
+        }
+      });
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _book() async {
+    final q = _quote;
+    if (_busy || q == null) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final api = ApiScope.of(context);
+    try {
+      final r = await api.book(_draft, _key, q.total);
+      if (!mounted) return;
+      final booked = r.rideId;
+      setState(() {
+        _quote = null;
+        _key = const Uuid().v4();
+      });
+      widget.onBooked();
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RideScreen(rideId: booked)));
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.message;
+        // A changed price must be seen again before booking; the same key stays for a retry of the same price.
+        if (e.message.startsWith('The price has changed')) _quote = null;
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _pickWhen() async {
+    final today = TorontoTime.today(_now());
+    final date = await showDatePicker(context: context, firstDate: today, lastDate: today.add(const Duration(days: 180)),
+        initialDate: today, helpText: 'Pickup date (Toronto)');
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(context: context, initialTime: const TimeOfDay(hour: 19, minute: 0),
+        helpText: 'Pickup time (Toronto)');
+    if (time == null || !mounted) return;
+    final at = TorontoTime.toInstant(date, time.hour, time.minute);
+    if (at == null) {
+      setState(() => _error = 'That time does not exist in Toronto that day (the clocks go forward). Choose another.');
+      return;
+    }
+    _change(() => _draft.pickupAt = at);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = _draft;
+    final c = d.category;
+    final minH = minHoursByCategory[c]!;
+    return Scaffold(
+      appBar: AppBar(title: const Wordmark(size: 18)),
+      body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 32), children: [
+        Text('Where to?', style: Theme.of(context).textTheme.headlineMedium),
+        const SizedBox(height: 18),
+        SegmentedButton<BookingMode>(
+          segments: const [
+            ButtonSegment(value: BookingMode.now, label: Text('Ride now')),
+            ButtonSegment(value: BookingMode.reserve, label: Text('Reserve')),
+          ],
+          selected: {d.mode},
+          onSelectionChanged: (s) => _change(() => d.mode = s.first),
+        ),
+        const SizedBox(height: 10),
+        SegmentedButton<BookingKind>(
+          segments: const [
+            ButtonSegment(value: BookingKind.trip, label: Text('One way')),
+            ButtonSegment(value: BookingKind.hourly, label: Text('By the hour')),
+          ],
+          selected: {d.kind},
+          onSelectionChanged: (s) => _change(() {
+            d.kind = s.first;
+            if (d.kind == BookingKind.hourly) d.hours ??= minH;
+          }),
+        ),
+        const SizedBox(height: 18),
+        _PlaceRow(key: const Key('pickup'), label: 'Pickup', place: d.pickup, onTap: () async {
+          final p = await pickPlace(context, 'Pickup');
+          if (p != null) _change(() => d.pickup = p);
+        }),
+        if (d.kind == BookingKind.trip) ...[
+          const SizedBox(height: 10),
+          _PlaceRow(key: const Key('dropoff'), label: 'Destination', place: d.dropoff, onTap: () async {
+            final p = await pickPlace(context, 'Destination');
+            if (p != null) _change(() => d.dropoff = p);
+          }),
+        ],
+        if (d.mode == BookingMode.reserve) ...[
+          const SizedBox(height: 10),
+          Card(
+            child: ListTile(
+              key: const Key('when'),
+              leading: const Icon(Icons.schedule),
+              title: Text(d.pickupAt == null ? 'Choose a date and time' : TorontoTime.format(d.pickupAt!)),
+              subtitle: const Text('Toronto time · at least 60 minutes ahead'),
+              onTap: _pickWhen,
+            ),
+          ),
+        ],
+        const SizedBox(height: 24),
+        const Eyebrow('Car'),
+        for (final cat in Category.values) ...[
+          _CarCard(category: cat, selected: cat == c, onTap: () => _change(() {
+            d.category = cat;
+            if (d.kind == BookingKind.hourly && (d.hours ?? 0) < minHoursByCategory[cat]!) d.hours = minHoursByCategory[cat];
+          })),
+          const SizedBox(height: 8),
+        ],
+        const SizedBox(height: 16),
+        _Stepper(label: 'Passengers', value: d.passengers, min: 1, max: c.seats, onChanged: (v) => _change(() => d.passengers = v)),
+        _Stepper(label: 'Bags', value: d.bags, min: 0, max: c.bags, onChanged: (v) => _change(() => d.bags = v)),
+        if (d.kind == BookingKind.hourly)
+          _Stepper(label: 'Hours (minimum $minH)', value: d.hours ?? minH, min: minH, max: 12,
+              onChanged: (v) => _change(() => d.hours = v)),
+        const SizedBox(height: 20),
+        for (final p in _problems)
+          Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(p, style: const TextStyle(color: Palette.danger))),
+        if (_error != null)
+          Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(_error!, key: const Key('book-error'),
+              style: const TextStyle(color: Palette.danger))),
+        if (_quote == null)
+          FilledButton(key: const Key('see-price'), onPressed: _busy ? null : _price,
+              child: Text(_busy ? 'Pricing…' : 'See the price'))
+        else
+          _QuoteCard(quote: _quote!, busy: _busy, onBook: _book, now: _now()),
+      ]),
+    );
+  }
+}
+
+class _QuoteCard extends StatelessWidget {
+  const _QuoteCard({required this.quote, required this.busy, required this.onBook, required this.now});
+  final Quote quote;
+  final bool busy;
+  final VoidCallback onBook;
+  final DateTime now;
+  @override
+  Widget build(BuildContext context) => Card(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (quote.pickupAt != null) ...[
+              Text('Pickup ${TorontoTime.format(quote.pickupAt!)}', style: const TextStyle(color: Palette.muted)),
+              const SizedBox(height: 12),
+            ],
+            PriceLines(lines: quote.lines, total: quote.total),
+            const SizedBox(height: 14),
+            Text(quote.cancelFeeMinor == 0
+                ? 'Free cancellation.'
+                : 'Free cancellation until ${quote.freeCancelMinutes} minutes before pickup; after that, '
+                    '${formatCad(quote.cancelFeeMinor)} once a chauffeur is assigned.',
+                key: const Key('cancel-terms'), style: const TextStyle(fontSize: 13)),
+            const SizedBox(height: 12),
+            const StandInNote('Distance and time are estimated until maps are connected. Payment is not connected '
+                'yet: booking records the price and nothing is charged.'),
+            const SizedBox(height: 16),
+            FilledButton(key: const Key('book'), onPressed: busy ? null : onBook,
+                child: Text(busy ? 'Booking…' : 'Book · ${formatCad(quote.total)}')),
+          ]),
+        ),
+      );
+}
+
+class _PlaceRow extends StatelessWidget {
+  const _PlaceRow({super.key, required this.label, required this.place, required this.onTap});
+  final String label;
+  final Place? place;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Card(
+        child: ListTile(
+          leading: Icon(label == 'Pickup' ? Icons.trip_origin : Icons.place_outlined),
+          title: Text(place?.label ?? label, style: TextStyle(color: place == null ? Palette.muted : null)),
+          subtitle: place == null ? null : Text(place!.address, maxLines: 1, overflow: TextOverflow.ellipsis),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: onTap,
+        ),
+      );
+}
+
+class _CarCard extends StatelessWidget {
+  const _CarCard({required this.category, required this.selected, required this.onTap});
+  final Category category;
+  final bool selected;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Card(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: selected ? Palette.gold : Theme.of(context).colorScheme.outline, width: selected ? 1.5 : 1)),
+        child: InkWell(
+          key: Key('car-${category.db}'),
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(category.label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                  const SizedBox(height: 4),
+                  Text(category.examples, style: const TextStyle(fontSize: 12, color: Palette.muted)),
+                ]),
+              ),
+              Text('${category.seats} seats', style: const TextStyle(fontSize: 12, color: Palette.muted)),
+              if (selected) const Padding(padding: EdgeInsets.only(left: 8), child: Icon(Icons.check_circle, color: Palette.gold)),
+            ]),
+          ),
+        ),
+      );
+}
+
+class _Stepper extends StatelessWidget {
+  const _Stepper({required this.label, required this.value, required this.min, required this.max, required this.onChanged});
+  final String label;
+  final int value, min, max;
+  final ValueChanged<int> onChanged;
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        Expanded(child: Text(label)),
+        IconButton(key: Key('$label-minus'), onPressed: value > min ? () => onChanged(value - 1) : null,
+            icon: const Icon(Icons.remove_circle_outline)),
+        SizedBox(width: 28, child: Text('$value', key: Key('$label-value'), textAlign: TextAlign.center)),
+        IconButton(key: Key('$label-plus'), onPressed: value < max ? () => onChanged(value + 1) : null,
+            icon: const Icon(Icons.add_circle_outline)),
+      ]);
+}

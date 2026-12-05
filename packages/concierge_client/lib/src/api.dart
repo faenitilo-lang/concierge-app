@@ -1,0 +1,83 @@
+import 'package:concierge_core/concierge_core.dart';
+
+/// A refusal or failure, in a sentence that can be shown as it is. The database's own refusals (raised with
+/// code P0001) are passed through; anything technical becomes a plain sentence and is logged, never shown.
+class ApiException implements Exception {
+  const ApiException(this.message, {this.notSetUp = false});
+  final String message;
+
+  /// The function does not exist on this server: the migrations have not been applied.
+  final bool notSetUp;
+  @override
+  String toString() => message;
+}
+
+/// What a chauffeur sees of an offer: the offer and the ride it is for.
+class OfferView {
+  const OfferView(this.offer, this.ride);
+  final Offer offer;
+  final RideSummary ride;
+}
+
+/// A chauffeur as the desk sees them.
+class ChauffeurAdmin {
+  const ChauffeurAdmin({required this.id, required this.name, required this.approved, required this.online,
+      this.vehicleId, this.vehicleLine, this.vehicleCategory, this.vehicleApproved = false});
+  final String id, name;
+  final bool approved, online;
+  final String? vehicleId, vehicleLine;
+  final Category? vehicleCategory;
+  final bool vehicleApproved;
+}
+
+/// A person found by email (to make them a chauffeur).
+class Person {
+  const Person(this.id, this.name, this.role);
+  final String id;
+  final String? name;
+  final String role;
+}
+
+/// Every call an app makes. One implementation talks to Supabase; tests use a fake.
+abstract class ConciergeApi {
+  // Signing in.
+  String? get userId;
+  Stream<String?> get userChanges;
+  Future<void> signIn(String email, String password);
+  Future<void> signUp(String email, String password, String fullName);
+  Future<void> signOut();
+
+  /// customer, chauffeur or admin (null if the profile cannot be read).
+  Future<String?> myRole();
+
+  // Customer.
+  Future<Quote> quote(BookingDraft draft);
+  Future<({String rideId, bool already})> book(BookingDraft draft, String idempotencyKey, Minor expectedTotal);
+  Future<List<RideSummary>> myRides();
+  Future<RideDetail> rideDetail(String rideId);
+  Future<CancelTerms> cancelTerms(String rideId);
+  Future<Minor> cancel(String rideId, Minor expectedFee, {String? reason});
+
+  // Chauffeur.
+  Future<ChauffeurMe?> chauffeurMe();
+  Future<void> setOnline(bool online, {double? lat, double? lng});
+  Future<List<OfferView>> myOffers();
+
+  /// accepted, declined or expired (with the sentence to show for expired).
+  Future<({String status, String? message})> respondOffer(String offerId, bool accept);
+  Future<List<RideSummary>> myDrives();
+  Future<void> advance(String rideId, RideStatus to);
+  Future<void> withdraw(String rideId, String reason);
+
+  // Admin (the desk).
+  Future<List<Rate>> rates();
+  Future<void> setRate(Category category, Map<String, Object> changes);
+  Future<List<ChauffeurAdmin>> chauffeurs();
+  Future<List<RideSummary>> allRides({int limit = 200});
+  Future<Person?> findPerson(String email);
+  Future<void> makeChauffeur(String userId, String displayName);
+  Future<void> approveChauffeur(String chauffeurId, bool approved);
+  Future<String> saveVehicle(Map<String, Object?> vehicle);
+  Future<void> approveVehicle(String vehicleId, bool approved);
+  Future<RideStatus?> dispatch(String rideId);
+}
