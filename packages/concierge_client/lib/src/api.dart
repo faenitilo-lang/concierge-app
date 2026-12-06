@@ -269,4 +269,11 @@ abstract class ConciergeApi {
   /// [key] is kept across retries. Returns whether it was already sent.
   Future<bool> adminChatReply(String threadId, String body, String key);
   Future<void> adminReleaseChat(String threadId);
+
+  /// What stops the signed-in person closing their account, in the database's words. Empty: nothing.
+  Future<List<String>> closureBlockers();
+
+  /// Closes the signed-in person's account (the `delete-account` edge function) and forgets the sign-in on this
+  /// device. Refused, with the reason, while something is still to come.
+  Future<void> deleteMyAccount();
 }

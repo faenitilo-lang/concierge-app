@@ -1523,6 +1523,27 @@ class FakeApi implements ConciergeApi {
       }
     }
   }
+
+  /// What stops this person closing their account (the database's sentences).
+  final closureBlockerList = <String>[];
+  bool accountClosed = false;
+
+  @override
+  Future<List<String>> closureBlockers() async {
+    calls.add('closureBlockers');
+    _maybeThrow();
+    return [...closureBlockerList];
+  }
+
+  @override
+  Future<void> deleteMyAccount() async {
+    calls.add('deleteMyAccount');
+    _maybeThrow();
+    if (closureBlockerList.isNotEmpty) throw ApiException(closureBlockerList.first);
+    accountClosed = true;
+    _userId = null;
+    _users.add(null);
+  }
 }
 
 /// An event shaped like `event_json`.

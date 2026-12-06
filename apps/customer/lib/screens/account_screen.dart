@@ -23,7 +23,23 @@ class AccountScreen extends StatelessWidget {
         const SizedBox(height: 24),
         const StandInNote('Saved cards and receipts arrive when payments are connected.'),
         const SizedBox(height: 24),
+        ListTile(
+          key: const Key('open-help'),
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.help_outline),
+          title: const Text('Privacy, terms and help'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HelpScreen())),
+        ),
+        const SizedBox(height: 12),
         OutlinedButton(key: const Key('sign-out'), onPressed: api.signOut, child: const Text('Sign out')),
+        const SizedBox(height: 12),
+        TextButton(
+          key: const Key('open-close-account'),
+          onPressed: () =>
+              Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CloseAccountScreen())),
+          child: const Text('Close my account', style: TextStyle(color: Palette.danger)),
+        ),
       ]),
     );
   }

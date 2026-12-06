@@ -30,6 +30,14 @@ void main() {
     }
   });
 
+  test('every edge function called is in supabase/functions', () {
+    final names = RegExp(r"functions\.invoke\('([\w-]+)'").allMatches(api).map((m) => m.group(1)!).toSet();
+    expect(names, containsAll(['concierge-chat', 'delete-account']));
+    for (final n in names) {
+      expect(File('../../supabase/functions/$n/index.ts').existsSync(), isTrue, reason: n);
+    }
+  });
+
   test('the ride columns read are columns of rides', () {
     final cols = RegExp(r"const _rideColumns =\s*'([^']+)'").firstMatch(api)!.group(1)!.split(',');
     final table = RegExp(r'create table public\.rides \((.*?)\n\);', dotAll: true).firstMatch(sql)!.group(1)!;

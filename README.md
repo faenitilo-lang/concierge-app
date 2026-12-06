@@ -13,7 +13,7 @@ apps/admin                Flutter web: the desk (rides, chauffeurs, cars, rates,
                           bespoke journey quotes, business accounts and invoices, wallets, add-ons, travel,
                           chat, BottlesUp events)
 supabase/migrations       the database: tables, row level security, and every function the apps call
-supabase/functions        edge functions: concierge-chat (the AI concierge, Claude API)
+supabase/functions        edge functions: concierge-chat (the AI concierge, Claude API), delete-account
 supabase/tests            SQL tests of those functions, run on a plain Postgres by tool/test_db.sh
 ```
 
@@ -38,10 +38,10 @@ for d in packages/concierge_client apps/customer apps/chauffeur apps/admin; do (
 ```
 
 ```bash
-node --experimental-strip-types --test supabase/functions/concierge-chat/*.test.ts
+node --experimental-strip-types --test supabase/functions/*/*.test.ts
 ```
 
-The edge function's tests need Node 22.6+ and no network: the model and the database are replaced by fakes.
+The edge functions' tests need Node 22.6+ and no network: the model and the database are replaced by fakes.
 
 `tool/test_db.sh` needs a local Postgres 15+ (it creates a scratch database `concierge_test`, adds the few parts of
 Supabase the migrations rely on from `tool/supabase_shim.sql`, applies every migration and runs every test).
@@ -62,9 +62,14 @@ Supabase the migrations rely on from `tool/supabase_shim.sql`, applies every mig
    `supabase secrets set ANTHROPIC_API_KEY=<key> CONCIERGE_MODEL=<model id>`. The Anthropic key is a secret of the
    edge function only; it never goes in an app. The function reads the model from `CONCIERGE_MODEL`, so it can be
    changed without a new release. If either secret is missing, the function hands every conversation to the desk.
-6. Make the first admin in the SQL editor: `update public.profiles set role = 'admin' where id = '<user id>';`
-7. Run an app with `--dart-define=SUPABASE_URL=https://<ref>.supabase.co --dart-define=SUPABASE_ANON_KEY=<anon key>`.
-   Only the anon key ever goes in an app.
+6. Deploy account closing: `supabase functions deploy delete-account` (the stores require that people can delete
+   their account from the app). It closes the account in the database, then removes the sign-in with a soft delete,
+   so the records that point at the person stay valid. Check once on the real project what a soft-deleted user keeps
+   in `auth.users` (the email in particular) and say so in the privacy policy.
+7. Make the first admin in the SQL editor: `update public.profiles set role = 'admin' where id = '<user id>';`
+8. Run an app with `--dart-define=SUPABASE_URL=https://<ref>.supabase.co --dart-define=SUPABASE_ANON_KEY=<anon key>`.
+   Only the anon key ever goes in an app. For a store build also give `--dart-define=SUPPORT_EMAIL=...`,
+   `--dart-define=PRIVACY_URL=https://...` and `--dart-define=TERMS_URL=https://...`; what is not given is not shown.
 
 ## Stand-ins until the real providers are connected
 

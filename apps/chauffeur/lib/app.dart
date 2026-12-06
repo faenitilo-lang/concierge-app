@@ -115,7 +115,26 @@ class _PartnerHomeState extends State<PartnerHome> {
   @override
   Widget build(BuildContext context) {
     final s = _status;
-    final signOut = IconButton(tooltip: 'Sign out', onPressed: _api.signOut, icon: const Icon(Icons.logout));
+    final signOut = PopupMenuButton<String>(
+      key: const Key('account-menu'),
+      tooltip: 'Account',
+      icon: const Icon(Icons.account_circle_outlined),
+      onSelected: (v) {
+        if (v == 'sign-out') {
+          _api.signOut();
+          return;
+        }
+        Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => v == 'help'
+                ? const HelpScreen(askHere: 'Contact the CONCIERGE desk.')
+                : const CloseAccountScreen()));
+      },
+      itemBuilder: (_) => const [
+        PopupMenuItem(value: 'help', child: Text('Privacy, terms and help', key: Key('menu-help'))),
+        PopupMenuItem(value: 'sign-out', child: Text('Sign out', key: Key('menu-sign-out'))),
+        PopupMenuItem(value: 'close', child: Text('Close my account', key: Key('menu-close'))),
+      ],
+    );
     if (s == null) {
       return Scaffold(
         appBar: AppBar(title: const Wordmark(size: 18), actions: [signOut]),

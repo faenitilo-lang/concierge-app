@@ -708,6 +708,31 @@ class SupabaseConciergeApi implements ConciergeApi {
       });
 
   @override
+  Future<List<String>> closureBlockers() => _call('check your account', () async {
+        final r = await client.rpc('my_closure_blockers');
+        return [if (r is List) for (final x in r) if (x is String) x];
+      });
+
+  @override
+  Future<void> deleteMyAccount() => _call('close your account', () async {
+        try {
+          await client.functions.invoke('delete-account', body: const {});
+        } on FunctionException catch (e) {
+          final d = e.details;
+          if (e.status == 409 && d is Map && d['error'] is String) throw ApiException(d['error'] as String);
+          if (e.status == 404) throw const ApiException('This is not set up on this server yet.', notSetUp: true);
+          dev.log('close your account failed: ${e.status}', name: 'concierge');
+          throw const ApiException('Your account could not be closed just now. Try again.');
+        }
+        try {
+          // The sign-in no longer exists on the server: only this device's copy is left to forget.
+          await client.auth.signOut(scope: SignOutScope.local);
+        } on AuthException {
+          // Nothing more to do: the account is closed.
+        }
+      });
+
+  @override
   Future<String> askConcierge() => _call('reach the concierge', () async {
         final r = await client.functions.invoke('concierge-chat', body: const {});
         final d = r.data;
