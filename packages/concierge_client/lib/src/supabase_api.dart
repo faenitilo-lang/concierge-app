@@ -443,6 +443,36 @@ class SupabaseConciergeApi implements ConciergeApi {
       });
 
   @override
+  Future<bool> reportLostItem(String rideId, String description) => _call('send the report', () async {
+        final r = await client.rpc('report_lost_item', params: {'p_ride': rideId, 'p_description': description});
+        return r is Map && r['already'] == true;
+      });
+
+  @override
+  Future<List<LostItem>> myLostItems() =>
+      _call('load your reports', () async => LostItem.listFrom(await client.rpc('my_lost_items')));
+
+  @override
+  Future<List<LostItem>> lostItemsForMe() =>
+      _call('load the lost property', () async => LostItem.listFrom(await client.rpc('lost_items_for_me')));
+
+  @override
+  Future<bool> answerLostItem(String id, bool found, {String? note}) => _call('send your answer', () async {
+        final r = await client.rpc('answer_lost_item', params: {'p_id': id, 'p_found': found, 'p_note': note});
+        return r is Map && r['already'] == true;
+      });
+
+  @override
+  Future<List<LostItem>> adminLostItems({bool openOnly = true}) => _call('load the lost property',
+      () async => LostItem.listFrom(await client.rpc('admin_lost_items', params: {'p_open_only': openOnly})));
+
+  @override
+  Future<bool> closeLostItem(String id, bool returned, String note) => _call('close the report', () async {
+        final r = await client.rpc('admin_close_lost_item', params: {'p_id': id, 'p_returned': returned, 'p_note': note});
+        return r is Map && r['already'] == true;
+      });
+
+  @override
   Future<List<JourneyOffer>> myJourneyOffers() =>
       _call('load your journeys', () async => JourneyOffer.listFrom(await client.rpc('my_journey_offers')));
 

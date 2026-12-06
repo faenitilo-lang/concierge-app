@@ -2,6 +2,7 @@ import 'package:concierge_client/concierge_client.dart';
 import 'package:flutter/material.dart';
 
 import 'business_screens.dart';
+import 'lost_property.dart';
 import 'wallet_screens.dart';
 
 class AccountScreen extends StatelessWidget {
@@ -31,6 +32,15 @@ class AccountScreen extends StatelessWidget {
           subtitle: const Text('Name, phone and sign-in email'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DetailsScreen())),
+        ),
+        ListTile(
+          key: const Key('open-lost'),
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.search),
+          title: const Text('Lost property'),
+          subtitle: const Text('Something you left in a car'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LostPropertyScreen())),
         ),
         ListTile(
           key: const Key('open-help'),

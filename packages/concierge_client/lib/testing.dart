@@ -643,6 +643,89 @@ class FakeApi implements ConciergeApi {
     return false;
   }
 
+  /// Lost property: every report, as the desk sees it (the fake gives each side all of it). [lostGate] holds a
+  /// report, an answer or a close until completed.
+  List<LostItem> lostItems = [];
+  Completer<void>? lostGate;
+
+  @override
+  Future<bool> reportLostItem(String rideId, String description) async {
+    calls.add('reportLostItem $rideId|$description');
+    await lostGate?.future;
+    _maybeThrow();
+    final d = details[rideId];
+    if (d == null) throw const ApiException('This ride was not found.');
+    final problem = lostReportProblem(description);
+    if (problem != null) throw ApiException(problem);
+    final text = description.trim();
+    if (lostItems.any((x) => x.rideId == rideId && x.open && x.description.toLowerCase() == text.toLowerCase())) {
+      return true;
+    }
+    if (lostItems.where((x) => x.rideId == rideId && x.open).length >= 3) {
+      throw const ApiException('This ride already has three open reports. Add to one of them by writing to the desk.');
+    }
+    lostItems.add(LostItem(id: 'lost-${lostItems.length + 1}', rideId: rideId, description: text,
+        status: LostStatus.reported, reportedAt: DateTime.utc(2026, 12, 5, 22), pickupAt: d.summary.pickupAt,
+        pickup: d.summary.pickup.label, dropoff: d.summary.dropoff?.label, chauffeurName: d.chauffeurName));
+    return false;
+  }
+
+  @override
+  Future<List<LostItem>> myLostItems() async {
+    calls.add('myLostItems');
+    _maybeThrow();
+    return List.of(lostItems);
+  }
+
+  @override
+  Future<List<LostItem>> lostItemsForMe() async {
+    calls.add('lostItemsForMe');
+    _maybeThrow();
+    return List.of(lostItems);
+  }
+
+  @override
+  Future<bool> answerLostItem(String id, bool found, {String? note}) async {
+    calls.add('answerLostItem $id $found${note == null ? '' : '|$note'}');
+    await lostGate?.future;
+    _maybeThrow();
+    final i = lostItems.indexWhere((x) => x.id == id);
+    if (i < 0) throw const ApiException('This report was not found.');
+    final x = lostItems[i];
+    if (!x.open) throw const ApiException('The desk has closed this report.');
+    final problem = lostAnswerProblem(found, note ?? '');
+    if (problem != null) throw ApiException(problem);
+    final status = found ? LostStatus.found : LostStatus.notFound;
+    final n = (note ?? '').trim().isEmpty ? null : note!.trim();
+    if (x.status == status && x.chauffeurNote == n) return true;
+    lostItems[i] = x.copyWith(status: status, chauffeurNote: n, clearChauffeurNote: n == null,
+        answeredAt: DateTime.utc(2026, 12, 5, 23));
+    return false;
+  }
+
+  @override
+  Future<List<LostItem>> adminLostItems({bool openOnly = true}) async {
+    calls.add('adminLostItems $openOnly');
+    _maybeThrow();
+    return [for (final x in lostItems) if (!openOnly || x.open) x];
+  }
+
+  @override
+  Future<bool> closeLostItem(String id, bool returned, String note) async {
+    calls.add('closeLostItem $id $returned|$note');
+    await lostGate?.future;
+    _maybeThrow();
+    final i = lostItems.indexWhere((x) => x.id == id);
+    if (i < 0) throw const ApiException('This report was not found.');
+    final x = lostItems[i];
+    if (!x.open) return true;
+    final problem = lostCloseProblem(x, returned, note);
+    if (problem != null) throw ApiException(problem);
+    lostItems[i] = x.copyWith(status: returned ? LostStatus.returned : LostStatus.closed, deskNote: note.trim(),
+        closedAt: DateTime.utc(2026, 12, 6, 9));
+    return false;
+  }
+
   @override
   Future<void> adminCompleteJourney(String journeyId) async {
     calls.add('adminCompleteJourney $journeyId');
@@ -2201,11 +2284,23 @@ RideSummary fakeRide({String id = 'ride-1', RideStatus status = RideStatus.accep
     })!;
 
 /// A `ride_detail` answer.
+/// A lost property report as the desk sees it (each side's screen reads only its own fields).
+LostItem fakeLost({String id = 'lost-1', String rideId = 'ride-1', String description = 'A black umbrella',
+        LostStatus status = LostStatus.reported, String? chauffeurNote, String? deskNote, bool closed = false}) =>
+    LostItem(id: id, rideId: rideId, description: description, status: status, reportedAt: DateTime.utc(2026, 12, 5, 21),
+        pickupAt: DateTime.utc(2026, 12, 5, 18), pickup: 'Yorkville Avenue', dropoff: 'Union Station',
+        chauffeurNote: chauffeurNote, deskNote: deskNote, closedAt: closed ? DateTime.utc(2026, 12, 6, 9) : null,
+        answeredAt: status == LostStatus.reported ? null : DateTime.utc(2026, 12, 5, 23), chauffeurName: 'Sam',
+        customerFirstName: 'Avery', customerName: 'Avery Lane', customerEmail: 'avery@example.test',
+        customerPhone: '+14165550100', chauffeurPhone: '+14165550111');
+
 RideDetail fakeDetail({String id = 'ride-1', RideStatus status = RideStatus.accepted, String side = 'customer',
-        String? chauffeurName = 'Robin', Minor creditUsed = 0, Map<String, Object?>? rating, String? rateUntil}) =>
+        String? chauffeurName = 'Robin', Minor creditUsed = 0, Map<String, Object?>? rating, String? rateUntil,
+        String? lostUntil}) =>
     RideDetail.fromJson({
       'rating': rating,
       'rate_until': rateUntil,
+      'lost_until': lostUntil,
       'id': id,
       'side': side,
       'status': status.db,

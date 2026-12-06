@@ -7,6 +7,7 @@ import 'documents_tab.dart';
 import 'drive_tab.dart';
 import 'hours_tab.dart';
 import 'journeys_tab.dart';
+import 'lost_screen.dart';
 import 'pickers.dart';
 import 'ratings_screen.dart';
 import 'services_tab.dart';
@@ -136,6 +137,7 @@ class _PartnerHomeState extends State<PartnerHome> {
                   'help' => const HelpScreen(askHere: 'Contact the CONCIERGE desk.'),
                   'details' => const DetailsScreen(note: partnerNameNote),
                   'ratings' => const RatingsScreen(),
+                  'lost' => const LostItemsScreen(),
                   _ => const CloseAccountScreen(),
                 }));
       },
@@ -143,6 +145,8 @@ class _PartnerHomeState extends State<PartnerHome> {
         const PopupMenuItem(value: 'details', child: Text('Your details', key: Key('menu-details'))),
         if (s?.isChauffeur ?? false)
           const PopupMenuItem(value: 'ratings', child: Text('Your ratings', key: Key('menu-ratings'))),
+        if (s?.isChauffeur ?? false)
+          const PopupMenuItem(value: 'lost', child: Text('Lost property', key: Key('menu-lost'))),
         const PopupMenuItem(value: 'help', child: Text('Privacy, terms and help', key: Key('menu-help'))),
         const PopupMenuItem(value: 'sign-out', child: Text('Sign out', key: Key('menu-sign-out'))),
         const PopupMenuItem(value: 'close', child: Text('Close my account', key: Key('menu-close'))),

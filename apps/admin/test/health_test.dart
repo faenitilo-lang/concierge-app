@@ -146,8 +146,9 @@ void main() {
     ].join('\n');
     final keys = {for (final m in RegExp(r"'key', '(\w+)'").allMatches(sql)) m[1]!};
     final kinds = {for (final m in RegExp(r"'kind', '(\w+)'").allMatches(sql)) m[1]!};
-    expect(keys, hasLength(13));
+    expect(keys, hasLength(15));
     expect((healthPage['ratings_waiting'], healthPage['journeys_crew']), ((13, 'Ratings'), (4, 'Journeys')));
+    expect((healthPage['lost_unanswered'], healthPage['lost_found']), ((14, 'Lost property'), (14, 'Lost property')));
     expect(keys.containsAll(healthPage.keys), isTrue, reason: '${healthPage.keys.toSet().difference(keys)}');
     expect(kinds, {for (final k in HealthKind.values) k.name});
   });

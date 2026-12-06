@@ -10,7 +10,7 @@ apps/customer             Flutter: the customer app (iPhone, Android): rides, jo
 apps/chauffeur            Flutter: CONCIERGE Partner (chauffeurs, owner-drivers, car owners, fleets, service partners,
                           hosts of villas, residences and yachts)
 apps/admin                Flutter web: the desk (rides, chauffeurs, cars, rates, partner applications and documents,
-                          bespoke journey quotes and chauffeurs, ride ratings, business accounts and invoices, wallets, add-ons, travel,
+                          bespoke journey quotes and chauffeurs, ride ratings, lost property, business accounts and invoices, wallets, add-ons, travel,
                           chat, BottlesUp events, health, closing an account for someone)
 supabase/migrations       the database: tables, row level security, and every function the apps call
 supabase/functions        edge functions: concierge-chat (the AI concierge, Claude API), delete-account

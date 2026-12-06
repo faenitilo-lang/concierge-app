@@ -86,7 +86,7 @@ Data linked to the person, not used for tracking, used for App Functionality onl
 | Precise Location | yes | yes | pickup and drop-off places (customer); where the chauffeur is while online (Partner) |
 | Purchase History | yes | yes | rides, bookings, invoices and payments recorded |
 | Customer Support | yes | yes | the conversation with the desk |
-| Other User Content | yes | yes | the conversation with the concierge, notes on requests, ratings of rides and their comments (a chauffeur sees only their average) |
+| Other User Content | yes | yes | the conversation with the concierge, notes on requests, ratings of rides and their comments (a chauffeur sees only their average), what was left in a car |
 | Photos or Videos | no | yes | documents a partner uploads |
 
 Tracking: no. Third-party advertising, analytics, or data brokers: none.
@@ -103,7 +103,7 @@ encrypted in transit, people can ask for deletion (in the app and the web page a
 | Location: Precise location | yes | yes | required to book or go online | App functionality |
 | Financial info: Purchase history | yes | yes | | App functionality |
 | Messages: Other in-app messages | yes | yes | | App functionality, Customer support |
-| App activity: Other user-generated content | yes | no | optional | App functionality (ratings of rides and their comments) |
+| App activity: Other user-generated content | yes | no | optional | App functionality (ratings of rides and their comments; what was left in a car) |
 | Photos and videos: Photos; Files and docs | no | yes | required to be approved | App functionality, Fraud prevention and security |
 
 Check each answer against the build being submitted (Play's "Data safety" also asks about every SDK in the app).

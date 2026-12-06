@@ -98,13 +98,16 @@ class RideDetail {
   const RideDetail({required this.summary, required this.side, required this.lines, required this.cancelFee,
       required this.freeCancelMinutes, required this.events, this.chauffeurName, this.chauffeurLat, this.chauffeurLng,
       this.vehicle, this.customerFirstName, this.passengers = 1, this.bags = 0, this.km, this.minutes,
-      this.creditUsed = 0, this.rating, this.rateUntil});
+      this.creditUsed = 0, this.rating, this.rateUntil, this.lostUntil});
   final RideSummary summary;
 
   /// The customer's rating of this finished ride (the customer and the desk only), and until when they may still
   /// rate it (null once rated, too late, or not finished).
   final RideRating? rating;
   final DateTime? rateUntil;
+
+  /// Until when the customer may report something left in the car (null when not finished or too late).
+  final DateTime? lostUntil;
 
   /// customer, chauffeur, offered (a chauffeur looking at an offer) or admin.
   final String side;
@@ -128,7 +131,7 @@ class RideDetail {
   RideDetail rated(RideRating r) => RideDetail(summary: summary, side: side, lines: lines, cancelFee: cancelFee,
       freeCancelMinutes: freeCancelMinutes, events: events, chauffeurName: chauffeurName, chauffeurLat: chauffeurLat,
       chauffeurLng: chauffeurLng, vehicle: vehicle, customerFirstName: customerFirstName, passengers: passengers,
-      bags: bags, km: km, minutes: minutes, creditUsed: creditUsed, rating: r);
+      bags: bags, km: km, minutes: minutes, creditUsed: creditUsed, rating: r, lostUntil: lostUntil);
 
   static RideDetail? fromJson(Object? j) {
     if (j is! Map) return null;
@@ -170,6 +173,7 @@ class RideDetail {
       creditUsed: _int(j['credit_used_minor']) ?? 0,
       rating: RideRating.fromJson(j['rating']),
       rateUntil: _time(j['rate_until']),
+      lostUntil: _time(j['lost_until']),
     );
   }
 }

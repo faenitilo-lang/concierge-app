@@ -10,6 +10,7 @@ import 'chauffeurs_page.dart';
 import 'events_page.dart';
 import 'health_page.dart';
 import 'journeys_page.dart';
+import 'lost_page.dart';
 import 'partners_page.dart';
 import 'rates_page.dart';
 import 'ratings_page.dart';
@@ -99,7 +100,7 @@ class _AdminShellState extends State<AdminShell> {
   @override
   Widget build(BuildContext context) => Scaffold(
         body: Row(children: [
-          // Fourteen pages do not fit a short window: the rail scrolls then.
+          // Fifteen pages do not fit a short window: the rail scrolls then.
           LayoutBuilder(builder: (context, box) => SingleChildScrollView(
             key: const Key('desk-rail'),
             child: ConstrainedBox(
@@ -127,6 +128,7 @@ class _AdminShellState extends State<AdminShell> {
               NavigationRailDestination(icon: Icon(Icons.monitor_heart_outlined), label: Text('Health')),
               NavigationRailDestination(icon: Icon(Icons.person_off_outlined), label: Text('Accounts')),
               NavigationRailDestination(icon: Icon(Icons.star_outline), label: Text('Ratings')),
+              NavigationRailDestination(icon: Icon(Icons.search), label: Text('Lost property')),
             ],
           ))),
           )),
@@ -145,7 +147,8 @@ class _AdminShellState extends State<AdminShell> {
             10 => const EventsPage(),
             11 => HealthPage(onOpen: (i) => setState(() => _tab = i)),
             12 => const AccountsPage(),
-            _ => const RatingsPage(),
+            13 => const RatingsPage(),
+            _ => const LostPage(),
           }),
         ]),
       );

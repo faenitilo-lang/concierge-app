@@ -94,7 +94,8 @@ begin
   perform t.eq(d -> 'partner' -> 'chauffeur', 'null'::jsonb, 'not a chauffeur');
   perform t.eq(d -> 'partner' -> 'rides_driven', '[]'::jsonb, 'drove nothing');
   perform t.eq(d ? 'generated_at', true, 'dated');
-  perform t.eq((select count(*) from jsonb_object_keys(d)), 16::bigint, 'every section');
+  perform t.eq((select count(*) from jsonb_object_keys(d)), 17::bigint, 'every section');
+  perform t.eq(d -> 'lost_items', '[]'::jsonb, 'reported nothing');
   perform t.eq(d -> 'ratings_given', '[]'::jsonb, 'rated nothing');
 
   -- The chauffeur: their records, the rides they drove without the customer's addresses.

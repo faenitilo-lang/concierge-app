@@ -19,6 +19,8 @@ One call to the database (`admin_health()`, admins only, read only) that counts:
 | Waiting for the desk | Hotel and flight requests with no option after a day | send options or close them in Travel |
 | Waiting for the desk | Partner documents waiting for review | review them in Partners |
 | Waiting for the desk | Ratings of 3 stars or fewer that nobody has followed up | follow them up in Ratings |
+| Waiting for the desk | Lost property reports the chauffeur has not answered after a day | call the chauffeur; close the report if they cannot look, in Lost property |
+| Waiting for the desk | Lost property found but not returned after three days | arrange the return with both people, then mark it returned in Lost property |
 | Coming due | Approved documents that expire within 30 days | remind the partner to upload the renewal (an expired document takes them off work) |
 | Coming due | Business invoices past their due date | follow up the payment; mark it paid in Business |
 | Coming due | Booked journeys in the next 7 days with a car that has no chauffeur yet | choose a chauffeur for each car in Journeys |

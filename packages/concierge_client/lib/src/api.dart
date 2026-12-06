@@ -200,6 +200,25 @@ abstract class ConciergeApi {
 
   /// The desk says what it did about a rating; true when it was already followed up.
   Future<bool> followUpRating(String rideId, String note);
+
+  // Lost property. Each returns true when it was already done (a repeat changes nothing).
+  /// The customer reports something left in the car after a finished ride.
+  Future<bool> reportLostItem(String rideId, String description);
+
+  /// The customer's reports (closed ones for 90 days).
+  Future<List<LostItem>> myLostItems();
+
+  /// Reports on rides the signed-in chauffeur drove.
+  Future<List<LostItem>> lostItemsForMe();
+
+  /// The chauffeur looked: found (say where it is now) or not.
+  Future<bool> answerLostItem(String id, bool found, {String? note});
+
+  /// The desk's open reports (oldest first), or every report of the last 90 days.
+  Future<List<LostItem>> adminLostItems({bool openOnly = true});
+
+  /// The desk closes a report: returned, or closed, with a note the customer reads.
+  Future<bool> closeLostItem(String id, bool returned, String note);
   Future<List<DeskAccount>> adminBusinessAccounts();
 
   /// status: active, rejected or suspended.

@@ -35,6 +35,8 @@ void main() {
     final api = await start(t, setUp: (a) => a.myDataRows = {'partner': {'chauffeur': {'display_name': 'Sam'}}});
     await menu(t, 'menu-help');
     await t.scrollUntilVisible(find.byKey(const Key('get-my-data')), 300);
+    await t.ensureVisible(find.byKey(const Key('get-my-data')));
+    await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('get-my-data')));
     await t.pumpAndSettle();
     expect(api.calls, contains('myData'));

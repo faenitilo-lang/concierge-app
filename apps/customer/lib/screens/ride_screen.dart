@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../app.dart';
 import 'addons_screens.dart';
+import 'lost_property.dart';
 import 'ride_event_section.dart';
 import 'ride_rating_section.dart';
 
@@ -110,6 +111,7 @@ class _RideScreenState extends State<RideScreen> {
                 const SizedBox(height: 20),
                 _StatusCard(ride: r),
                 RideRatingSection(ride: r, reload: _load),
+                RideLostSection(ride: r),
                 const SizedBox(height: 20),
                 const Eyebrow('Price'),
                 PriceLines(lines: r.lines, total: r.summary.total),

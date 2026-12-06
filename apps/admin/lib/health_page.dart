@@ -14,6 +14,8 @@ const healthPage = <String, (int, String)>{
   'travel_waiting': (8, 'Travel'),
   'chats_waiting': (9, 'Chat'),
   'ratings_waiting': (13, 'Ratings'),
+  'lost_unanswered': (14, 'Lost property'),
+  'lost_found': (14, 'Lost property'),
 };
 
 /// The sentence at the top of the page. A job is only called running when the database said so.

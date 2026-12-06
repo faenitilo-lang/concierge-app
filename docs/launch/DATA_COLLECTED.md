@@ -13,6 +13,7 @@ manifests with them.
 | Documents a partner uploads (licences, insurance, checks) | to check a partner may work; seen only by the desk |
 | Your conversation with the concierge and the desk | to answer you; the AI concierge reads it to reply |
 | Ratings of finished rides, and their comments | to keep the service good; the desk reads them, a chauffeur sees only their average once they have five, and a closed account's comments are removed |
+| What you say you left in a car, and the chauffeur's and desk's answers | to find it and give it back; the chauffeur who drove sees what was left and your first name only, the desk sees how to reach you both |
 
 Nothing is sold or used for advertising. There is no analytics or advertising SDK in the apps and no tracking.
 

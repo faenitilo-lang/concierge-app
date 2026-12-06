@@ -28,6 +28,10 @@ How the CONCIERGE desk helps people, with the tools that exist today. Adjust the
 7. **Ratings > To follow up:** for each rating of 3 stars or fewer, call or write to the customer, speak to the
    chauffeur if needed, then Follow up with what was done. A chauffeur whose average falls is a conversation, not an
    automatic rule: what average or number of low ratings ends a partnership is to confirm.
+8. **Lost property > Open:** for a report the chauffeur has not answered, call them. For something found, agree a
+   return with both people (the page shows their phone numbers; neither sees the other's), then Mark returned with
+   what happened. Close the rest with a note the customer reads. Who pays for a courier, and how long the desk keeps
+   something nobody collects, are to confirm.
 
 ## Common requests
 
@@ -41,6 +45,8 @@ How the CONCIERGE desk helps people, with the tools that exist today. Adjust the
 | "Change my name or phone" | Your details, in either app. A partner's name that customers see is the one on their approved partner application: change `chauffeurs.display_name` at the desk if they ask. |
 | A chauffeur cannot take a journey after all | Take it back from them on the journey (Journeys > Take back, with why; they see it), then Choose a chauffeur for that car. The customer then sees the new name once they accept. |
 | "I want to change my rating" | A rating cannot be changed once sent (so a chauffeur's average cannot be pushed around). Note what they say in the follow-up; if the rating was clearly a mistake, it can be removed in the SQL editor (`delete from public.ride_ratings where ride_id = '<ride id>';`), noting why in the audit log. |
+| "I left something in the car" | They report it on the ride's page (Left something in the car?) for 30 days after the ride; older than that, ask the chauffeur yourself. The chauffeur who drove answers in the Partner app; agree the return with both, then close the report in Lost property. |
+| A chauffeur found something with no report | Ask them which ride; tell the customer (the desk sees how to reach them). If the customer then reports it, it shows on Lost property as usual. |
 | A chauffeur asks who gave them a low rating | The desk does not say. They see only their average and its spread, once they have 5 ratings; talk them through what customers raised without naming anyone. |
 | A partner's document was rejected | The rejection note is shown in the Partner app; they upload a new one. |
 | A chauffeur cannot go online | Their account, car or a document is not approved or has expired: Partners and Chauffeurs show which. |
