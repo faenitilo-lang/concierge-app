@@ -270,6 +270,9 @@ abstract class ConciergeApi {
   Future<bool> adminChatReply(String threadId, String body, String key);
   Future<void> adminReleaseChat(String threadId);
 
+  /// What the desk watches: the scheduled jobs and what is waiting for a person (admins only).
+  Future<List<HealthCheck>> adminHealth();
+
   /// What stops the signed-in person closing their account, in the database's words. Empty: nothing.
   Future<List<String>> closureBlockers();
 

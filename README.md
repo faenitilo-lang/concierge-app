@@ -11,11 +11,14 @@ apps/chauffeur            Flutter: CONCIERGE Partner (chauffeurs, owner-drivers,
                           hosts of villas, residences and yachts)
 apps/admin                Flutter web: the desk (rides, chauffeurs, cars, rates, partner applications and documents,
                           bespoke journey quotes, business accounts and invoices, wallets, add-ons, travel,
-                          chat, BottlesUp events)
+                          chat, BottlesUp events, health)
 supabase/migrations       the database: tables, row level security, and every function the apps call
 supabase/functions        edge functions: concierge-chat (the AI concierge, Claude API), delete-account
 supabase/tests            SQL tests of those functions, run on a plain Postgres by tool/test_db.sh
+docs/launch               store listings, licensing, privacy and terms drafts, monitoring, support
 ```
+
+Going live: start with [docs/launch/README.md](docs/launch/README.md).
 
 ## The rule everything follows
 
@@ -70,6 +73,8 @@ Supabase the migrations rely on from `tool/supabase_shim.sql`, applies every mig
 8. Run an app with `--dart-define=SUPABASE_URL=https://<ref>.supabase.co --dart-define=SUPABASE_ANON_KEY=<anon key>`.
    Only the anon key ever goes in an app. For a store build also give `--dart-define=SUPPORT_EMAIL=...`,
    `--dart-define=PRIVACY_URL=https://...` and `--dart-define=TERMS_URL=https://...`; what is not given is not shown.
+9. Open the admin app's **Health** page: every scheduled job should read zero. What each line means and what to do is
+   in [docs/launch/MONITORING.md](docs/launch/MONITORING.md).
 
 ## Stand-ins until the real providers are connected
 

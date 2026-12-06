@@ -1,0 +1,48 @@
+# Support
+
+How the CONCIERGE desk helps people, with the tools that exist today. Adjust the hours and names to the real team.
+
+## Where people reach the desk
+
+- **Customers:** the Concierge tab. The AI concierge answers first; "Talk to a person" (or the concierge itself, when
+  it cannot help or has failed) hands the conversation to the desk. It appears in the admin app's **Chat** page under
+  Waiting; Health counts those waiting more than 15 minutes.
+- **Partners:** the support email address (Partner app > account menu > Privacy and help), if one is configured.
+- **Everyone:** the support email address, shown in both apps only when the build has `SUPPORT_EMAIL`. Decide who reads
+  it and how fast; there is no ticketing system.
+- **Emergencies:** both apps say "In an emergency, call 911." The desk is not an emergency service.
+
+## Each shift
+
+1. Open **Health**. A scheduled job above zero comes first ([MONITORING.md](MONITORING.md)).
+2. **Rides without a chauffeur** after their pickup time: call the customer. In Rides, send the ride out again to the
+   chauffeurs online, or cancel it (the desk's cancel shows the same fee terms the customer would see; no fee is due
+   when the customer was let down, so agree it with them). There is no way to give a ride to one named chauffeur yet.
+3. **Chat > Waiting:** answer, then hand back to the concierge when done. Never promise a price in chat: the app's
+   own quote is the price.
+4. **Partners:** review waiting documents; look at documents expiring in 30 days and remind the partner.
+5. **Journeys** and **Travel:** quote or close requests older than a day.
+6. **Business:** follow up overdue invoices; record payments with their reference.
+
+## Common requests
+
+| Request | What to do |
+|---|---|
+| "Cancel my ride" | The customer can cancel in the app and sees the fee first. The desk can cancel from Rides; it shows the fee the terms give and records it (nothing is charged in the app yet). |
+| "I was charged a cancellation fee unfairly" | Nothing is charged in the app yet; amounts are recorded. Agree what is owed and add goodwill credit in Wallets if needed. |
+| "Close my account" | The person does it in the app (Account > Close my account). If it says something is still to come, help them finish or cancel that first. If they cannot use the app, check it is really them (from the account's own email address), then do the same through Supabase: there is no desk button. |
+| "What do you keep about me?" | Send what the database has for their account (profile, rides, bookings) within 30 days (PIPEDA). There is no export button yet: use the SQL editor, read only, and send only their rows. |
+| "Change my email" | Not in the apps yet: change it in Supabase Authentication > Users after checking it is really them. |
+| A partner's document was rejected | The rejection note is shown in the Partner app; they upload a new one. |
+| A chauffeur cannot go online | Their account, car or a document is not approved or has expired: Partners and Chauffeurs show which. |
+| A customer says the concierge said something wrong | The concierge cannot book or state prices; check the ride in Rides. Read the conversation in Chat > All. |
+
+## Something is wrong for everyone
+
+- Apps show "could not load" everywhere: check the Supabase project status page and the dashboard (paused project,
+  database CPU, an expired plan).
+- The concierge hands every conversation to the desk: the `ANTHROPIC_API_KEY` or `CONCIERGE_MODEL` secret is missing
+  or wrong, or Anthropic is down; look at the function's logs ([MONITORING.md](MONITORING.md)). The desk answers in the
+  meantime: nothing else depends on it.
+- A suspected data breach: stop and tell the privacy officer at once. Under PIPEDA a breach with a real risk of
+  significant harm is reported to the Privacy Commissioner and the people affected, and every breach is recorded.

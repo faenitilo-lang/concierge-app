@@ -1524,6 +1524,16 @@ class FakeApi implements ConciergeApi {
     }
   }
 
+  /// What `admin_health` answers.
+  final healthRows = <Map<String, Object?>>[];
+
+  @override
+  Future<List<HealthCheck>> adminHealth() async {
+    calls.add('adminHealth');
+    _maybeThrow();
+    return HealthCheck.listFrom(healthRows);
+  }
+
   /// What stops this person closing their account (the database's sentences).
   final closureBlockerList = <String>[];
   bool accountClosed = false;

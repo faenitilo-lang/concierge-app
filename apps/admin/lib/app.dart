@@ -7,6 +7,7 @@ import 'business_page.dart';
 import 'chat_page.dart';
 import 'chauffeurs_page.dart';
 import 'events_page.dart';
+import 'health_page.dart';
 import 'journeys_page.dart';
 import 'partners_page.dart';
 import 'rates_page.dart';
@@ -116,6 +117,7 @@ class _AdminShellState extends State<AdminShell> {
               NavigationRailDestination(icon: Icon(Icons.luggage_outlined), label: Text('Travel')),
               NavigationRailDestination(icon: Icon(Icons.forum_outlined), label: Text('Chat')),
               NavigationRailDestination(icon: Icon(Icons.celebration_outlined), label: Text('Events')),
+              NavigationRailDestination(icon: Icon(Icons.monitor_heart_outlined), label: Text('Health')),
             ],
           ),
           const VerticalDivider(width: 1),
@@ -130,7 +132,8 @@ class _AdminShellState extends State<AdminShell> {
             7 => const AddonsPage(),
             8 => const TravelPage(),
             9 => const DeskChatsPage(),
-            _ => const EventsPage(),
+            10 => const EventsPage(),
+            _ => HealthPage(onOpen: (i) => setState(() => _tab = i)),
           }),
         ]),
       );

@@ -763,6 +763,10 @@ class SupabaseConciergeApi implements ConciergeApi {
       _call('keep the ride', () => client.rpc('keep_ride_for_event', params: {'p_ride': rideId}));
 
   @override
+  Future<List<HealthCheck>> adminHealth() =>
+      _call('load the checks', () async => HealthCheck.listFrom(await client.rpc('admin_health')));
+
+  @override
   Future<List<BottlesUpEvent>> adminEvents() =>
       _call('load the events', () async => BottlesUpEvent.listFrom(await client.rpc('admin_events')));
 
