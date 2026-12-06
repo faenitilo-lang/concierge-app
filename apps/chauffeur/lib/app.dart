@@ -8,6 +8,7 @@ import 'drive_tab.dart';
 import 'hours_tab.dart';
 import 'pickers.dart';
 import 'services_tab.dart';
+import 'stays_tab.dart';
 
 /// CONCIERGE Partner: for chauffeurs, owner-drivers, car owners, fleets and service partners.
 class ChauffeurApp extends StatelessWidget {
@@ -29,7 +30,7 @@ class ChauffeurApp extends StatelessWidget {
           theme: conciergeTheme(),
           home: AuthGate(
             api: api,
-            signIn: (_) => SignInScreen(api: api, subtitle: 'For chauffeurs, car owners and service partners.'),
+            signIn: (_) => SignInScreen(api: api, subtitle: 'For chauffeurs, car owners, service partners and hosts.'),
             signedIn: (_) => PartnerHome(refreshEvery: refreshEvery, now: now, pickers: pickers),
           ),
         ),
@@ -39,9 +40,11 @@ class ChauffeurApp extends StatelessWidget {
 enum PartnerTab {
   drive('Drive', Icons.directions_car_filled_outlined),
   requests('Requests', Icons.inbox_outlined),
+  stays('Stays', Icons.event_available_outlined),
   documents('Documents', Icons.badge_outlined),
   cars('Cars', Icons.garage_outlined),
   offers('Offers', Icons.storefront_outlined),
+  places('Places', Icons.villa_outlined),
   hours('Hours', Icons.schedule);
 
   const PartnerTab(this.label, this.icon);
@@ -50,14 +53,16 @@ enum PartnerTab {
 }
 
 /// The tabs this person has: Drive and Hours once they are a chauffeur, Cars once approved to provide cars,
-/// Requests and Offers once approved for services, Documents always (an applicant uploads them before the desk can
+/// Requests and Offers once approved for services, Stays and Places once approved as a host, Documents always (an applicant uploads them before the desk can
 /// approve).
 List<PartnerTab> tabsFor(PartnerStatus s) => [
       if (s.isChauffeur) PartnerTab.drive,
       if (s.offersServices) PartnerTab.requests,
+      if (s.hosts) PartnerTab.stays,
       PartnerTab.documents,
       if (s.ownsCars) PartnerTab.cars,
       if (s.offersServices) PartnerTab.offers,
+      if (s.hosts) PartnerTab.places,
       if (s.isChauffeur) PartnerTab.hours,
     ];
 
@@ -146,6 +151,8 @@ class _PartnerHomeState extends State<PartnerHome> {
                 PartnerTab.cars => CarsTab(status: s, onChanged: _load),
                 PartnerTab.requests => const RequestsTab(),
                 PartnerTab.offers => const OffersTab(),
+                PartnerTab.stays => const StaysTab(),
+                PartnerTab.places => PlacesTab(pickers: widget.pickers),
                 PartnerTab.hours => HoursTab(saved: s.availability, onChanged: _load),
               },
           ]),

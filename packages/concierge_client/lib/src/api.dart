@@ -193,4 +193,51 @@ abstract class ConciergeApi {
   Future<List<ServiceOffer>> adminOffers();
   Future<void> adminHideOffer(String offerId, bool hidden, {String? note});
   Future<List<RideAddon>> adminAddons({bool openOnly = true});
+
+  // Travel: hosts and their places, stays and charters, hotels and flights through the desk.
+  /// The Partner app's Places and Stays (`my_host_desk`).
+  Future<HostDesk> myHostDesk();
+
+  /// Returns the place's id.
+  Future<String> saveListing(ListingDraft draft);
+
+  /// Takes the nights (or days, for a yacht) from [first] to [last] off sale. Returns the block's id.
+  Future<String> blockDates(String listingId, DateTime first, DateTime last, {String? note});
+  Future<void> unblockDates(String blockId);
+
+  /// Returns 'accepted' or 'declined'.
+  Future<String> respondStay(String bookingId, bool accept, {String? reason});
+  Future<List<Listing>> browseStays({ListingKind? kind});
+
+  /// One place, with the days (and a yacht's times) already taken.
+  Future<Listing> stayListing(String listingId);
+
+  /// [choice] is [stayChoiceJson]'s answer.
+  Future<StayQuote> quoteStay(String listingId, Map<String, Object?> choice);
+
+  /// [expectedTotal] is the total the guest saw; [key] is kept across retries.
+  Future<({String id, bool already})> requestStay(String listingId, Map<String, Object?> choice, String key,
+      Minor expectedTotal);
+  Future<List<StayBooking>> myStays();
+
+  /// The guest (with the fee they saw), the host or the desk (with a reason, at no fee). Returns the fee recorded.
+  Future<Minor> cancelStay(String bookingId, Minor expectedFee, {String? reason});
+
+  /// Returns the request's id. [key] is kept across retries.
+  Future<String> requestTravel(TravelDraft draft, String key);
+  Future<List<TravelRequest>> myTravel();
+  Future<void> acceptTravelQuote(String quoteId, Minor expectedTotal);
+
+  /// The customer, while nothing is booked; the desk, any open one, with a reason.
+  Future<void> cancelTravel(String requestId, {String? reason});
+  Future<List<Listing>> adminListings();
+  Future<void> adminHideListing(String listingId, bool hidden, {String? note});
+  Future<List<StayBooking>> adminStays({bool openOnly = true});
+  Future<List<TravelRequest>> adminTravel({bool openOnly = true});
+
+  /// [quote] is [travelQuoteJson]'s answer. Returns the quote's id.
+  Future<String> adminQuoteTravel(String requestId, Map<String, Object?> quote);
+  Future<void> adminWithdrawTravelQuote(String quoteId);
+  Future<void> adminCloseTravel(String requestId, String note);
+  Future<void> adminMarkTravelBooked(String requestId, String reference);
 }

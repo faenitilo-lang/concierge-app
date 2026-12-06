@@ -305,7 +305,7 @@ begin
   -- An expired document takes the partner's offers away, and they cannot accept.
   a3 := (public.request_addon(hride, makeup, null, 'addon-key-11', 16950) ->> 'id')::uuid;
   perform t.as_super();
-  update public.partner_documents set expires_on = current_date - 1 where owner_id = studio and doc_type = 'background_check';
+  update public.partner_documents set expires_on = public.toronto_today() - 1 where owner_id = studio and doc_type = 'background_check';
   perform t.as_user(cust);
   perform t.eq(jsonb_array_length(public.addons_for_ride(ride3) -> 'offers'), 0, 'not offered');
   perform t.as_user(studio);

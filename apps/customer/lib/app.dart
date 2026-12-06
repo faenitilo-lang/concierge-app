@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'screens/account_screen.dart';
 import 'screens/book_screen.dart';
+import 'screens/travel_screens.dart';
 import 'screens/trips_screen.dart';
 
 class CustomerApp extends StatelessWidget {
@@ -51,6 +52,7 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
   final _tripsKey = GlobalKey<TripsScreenState>();
+  final _travelKey = GlobalKey<TravelScreenState>();
 
   void _openTrips() {
     setState(() => _tab = 1);
@@ -62,6 +64,7 @@ class _HomeShellState extends State<HomeShell> {
         body: IndexedStack(index: _tab, children: [
           BookScreen(onBooked: _openTrips),
           TripsScreen(key: _tripsKey),
+          TravelScreen(key: _travelKey),
           const AccountScreen(),
         ]),
         bottomNavigationBar: NavigationBar(
@@ -69,10 +72,12 @@ class _HomeShellState extends State<HomeShell> {
           onDestinationSelected: (i) {
             setState(() => _tab = i);
             if (i == 1) _tripsKey.currentState?.reload();
+            if (i == 2) _travelKey.currentState?.reload();
           },
           destinations: const [
             NavigationDestination(icon: Icon(Icons.directions_car_outlined), label: 'Book'),
             NavigationDestination(icon: Icon(Icons.receipt_long_outlined), label: 'Trips'),
+            NavigationDestination(icon: Icon(Icons.luggage_outlined), label: 'Travel'),
             NavigationDestination(icon: Icon(Icons.person_outline), label: 'Account'),
           ],
         ),

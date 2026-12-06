@@ -109,6 +109,7 @@ void main() {
       expect(find.text('The desk asked for changes: Use your legal first name.'), findsOneWidget);
       await t.tap(find.byKey(const Key('edit-application')));
       await t.pumpAndSettle();
+      await reveal(t, find.byKey(const Key('display-name')));
       expect(find.widgetWithText(TextField, 'Sam Ortiz'), findsOneWidget);
       await typeIn(t, 'display-name', 'Samuel Ortiz');
       await tapOn(t, 'send-application');

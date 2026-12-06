@@ -879,7 +879,559 @@ class FakeApi implements ConciergeApi {
         if (!openOnly || a['status'] == 'requested' || a['status'] == 'accepted') ?RideAddon.fromJson(a),
     ];
   }
+
+  // Travel. Places, bookings and requests are kept as rows and change the way the database's would.
+  bool hostApproved = true;
+  List<String> hostMissing = [];
+  final listingRows = <Map<String, Object?>>[];
+  final hostBookingRows = <Map<String, Object?>>[];
+  final browseRows = <Map<String, Object?>>[];
+  final stayRows = <Map<String, Object?>>[];
+  final stayKeys = <String>[];
+  final travelRows = <Map<String, Object?>>[];
+  final travelKeys = <String>[];
+  final deskListingRows = <Map<String, Object?>>[];
+  final deskStayRows = <Map<String, Object?>>[];
+  final deskTravelRows = <Map<String, Object?>>[];
+
+  @override
+  Future<HostDesk> myHostDesk() async {
+    calls.add('myHostDesk');
+    _maybeThrow();
+    return HostDesk.fromJson({
+      'approved': hostApproved,
+      'missing': hostMissing,
+      'listings': listingRows,
+      'bookings': hostBookingRows,
+    })!;
+  }
+
+  @override
+  Future<String> saveListing(ListingDraft draft) async {
+    final j = draft.toJson();
+    calls.add('saveListing ${[for (final e in j.entries) '${e.key}=${e.value}'].join(' ')}');
+    _maybeThrow();
+    if (!hostApproved) throw const ApiException('Places are listed once your application as a host is approved.');
+    final problem = listingProblem(draft);
+    if (problem != null) throw ApiException(problem);
+    final id = draft.id ?? 'listing-${listingRows.length + 1}';
+    final old = listingRows.where((l) => l['id'] == id).firstOrNull;
+    listingRows.removeWhere((l) => l['id'] == id);
+    listingRows.add({
+      ...j,
+      'id': id,
+      'cancel_terms': cancelTermsText(draft.freeCancelDays, draft.lateCancelPercent),
+      'hidden_by_desk': false,
+      'missing': <String>[],
+      'blocks': old?['blocks'] ?? <Object?>[],
+    });
+    return id;
+  }
+
+  Map<String, Object?> _myListing(String id) => listingRows.firstWhere((l) => l['id'] == id,
+      orElse: () => throw const ApiException('That place was not found.'));
+
+  @override
+  Future<String> blockDates(String listingId, DateTime first, DateTime last, {String? note}) async {
+    calls.add('blockDates $listingId ${dayIso(first)} ${dayIso(last)}${note == null ? '' : ' $note'}');
+    _maybeThrow();
+    final l = _myListing(listingId);
+    if (last.isBefore(first)) throw const ApiException('Choose days from today, up to a year ahead.');
+    final blocks = (l['blocks'] as List);
+    final id = 'block-${blocks.length + 1}';
+    blocks.add({'id': id, 'first_day': dayIso(first), 'last_day': dayIso(last), 'note': note});
+    return id;
+  }
+
+  @override
+  Future<void> unblockDates(String blockId) async {
+    calls.add('unblockDates $blockId');
+    _maybeThrow();
+    for (final l in listingRows) {
+      final blocks = l['blocks'] as List;
+      final before = blocks.length;
+      blocks.removeWhere((b) => b is Map && b['id'] == blockId);
+      if (blocks.length < before) return;
+    }
+    throw const ApiException('That block was not found.');
+  }
+
+  @override
+  Future<String> respondStay(String bookingId, bool accept, {String? reason}) async {
+    calls.add('respondStay $bookingId $accept${reason == null ? '' : ' $reason'}');
+    _maybeThrow();
+    final b = hostBookingRows.firstWhere((r) => r['id'] == bookingId,
+        orElse: () => throw const ApiException('This request was not found.'));
+    if (b['status'] == 'accepted' && accept) return 'accepted';
+    if (b['status'] == 'declined' && !accept) return 'declined';
+    if (b['status'] != 'requested') throw const ApiException('This request is no longer open.');
+    b['status'] = accept ? 'accepted' : 'declined';
+    if (!accept) b['decline_reason'] = reason == null || reason.trim().isEmpty ? null : reason.trim();
+    if (accept) b['can_cancel'] = true;
+    return b['status'] as String;
+  }
+
+  @override
+  Future<List<Listing>> browseStays({ListingKind? kind}) async {
+    calls.add('browseStays ${kind?.db}');
+    _maybeThrow();
+    return Listing.listFrom([for (final l in browseRows) if (kind == null || l['kind'] == kind.db) l]);
+  }
+
+  Map<String, Object?> _open(String id) => browseRows.firstWhere((l) => l['id'] == id,
+      orElse: () => throw const ApiException('This place is not available any more.'));
+
+  @override
+  Future<Listing> stayListing(String listingId) async {
+    calls.add('stayListing $listingId');
+    _maybeThrow();
+    return Listing.fromJson(_open(listingId))!;
+  }
+
+  /// Prices a choice the way `stay_terms` does (nights or hours times the price, the fee, HST 13%).
+  Map<String, Object?> _stayTerms(Map<String, Object?> l, Map<String, Object?> choice) {
+    final kind = ListingKind.fromDb(l['kind'])!;
+    final price = l['price_minor'] as int, fee = l['fee_minor'] as int, least = l['min_units'] as int;
+    final guests = choice['guests'] as int? ?? 0;
+    late int units;
+    late DateTime start, end;
+    if (kind.isCharter) {
+      units = choice['hours'] as int? ?? 0;
+      if (units < least || units > 12) throw ApiException('Charters are $least to 12 hours.');
+      start = DateTime.parse(choice['starts_at'] as String);
+      end = start.add(Duration(hours: units));
+    } else {
+      final ci = DateTime.parse('${choice['check_in']}T00:00:00Z'), co = DateTime.parse('${choice['check_out']}T00:00:00Z');
+      if (!co.isAfter(ci)) throw const ApiException('You leave after the day you arrive.');
+      units = nightsBetween(ci, co);
+      if (units < least) throw ApiException('This place needs at least $least nights.');
+      final taken = [for (final t in (l['taken_days'] as List? ?? const [])) ?DayRange.fromJson(t)];
+      for (var d = ci; d.isBefore(co); d = d.add(const Duration(days: 1))) {
+        if (taken.any((r) => r.contains(d))) throw const ApiException('Those dates are not available. Choose others.');
+      }
+      start = ci.add(const Duration(hours: 20));
+      end = co.add(const Duration(hours: 16));
+    }
+    if (guests < 1 || guests > (l['max_guests'] as int)) {
+      throw ApiException('This place takes 1 to ${l['max_guests']} guests.');
+    }
+    final sub = price * units + fee, tax = taxOn(sub, 1300);
+    return {
+      'check_in': choice['check_in'],
+      'check_out': choice['check_out'],
+      'starts_at': start.toUtc().toIso8601String(),
+      'ends_at': end.toUtc().toIso8601String(),
+      'units': units,
+      'guests': guests,
+      'lines': [
+        {'label': '$units ${units == 1 ? kind.unit : '${kind.unit}s'} × ${formatCad(price)}', 'amount_minor': price * units,
+          'kind': 'price'},
+        if (fee > 0) {'label': kind.feeLabel, 'amount_minor': fee, 'kind': 'fee'},
+        {'label': 'HST 13%', 'amount_minor': tax, 'kind': 'tax'},
+      ],
+      'subtotal_minor': sub,
+      'tax_minor': tax,
+      'total_minor': sub + tax,
+      'cancel_terms': l['cancel_terms'],
+    };
+  }
+
+  @override
+  Future<StayQuote> quoteStay(String listingId, Map<String, Object?> choice) async {
+    calls.add('quoteStay $listingId ${[for (final e in choice.entries) '${e.key}=${e.value}'].join(' ')}');
+    _maybeThrow();
+    return StayQuote.fromJson(_stayTerms(_open(listingId), choice))!;
+  }
+
+  @override
+  Future<({String id, bool already})> requestStay(String listingId, Map<String, Object?> choice, String key,
+      Minor expectedTotal) async {
+    calls.add('requestStay $listingId $key $expectedTotal${choice['note'] == null ? '' : ' ${choice['note']}'}');
+    _maybeThrow();
+    final i = stayKeys.indexOf(key);
+    if (i >= 0) return (id: 'stay-${i + 1}', already: true);
+    final l = _open(listingId);
+    final q = _stayTerms(l, choice);
+    if (q['total_minor'] != expectedTotal) {
+      throw ApiException('The price is now ${formatCad(q['total_minor'] as int)}. Check it and try again.');
+    }
+    stayKeys.add(key);
+    final id = 'stay-${stayKeys.length}';
+    stayRows.insert(0, {
+      ...q,
+      'id': id,
+      'listing_id': listingId,
+      'kind': l['kind'],
+      'title': l['title'],
+      'area': l['area'],
+      'host_name': l['host_name'],
+      'note': choice['note'],
+      'status': 'requested',
+      'respond_by': DateTime.now().toUtc().add(const Duration(hours: 24)).toIso8601String(),
+      'can_cancel': true,
+      'cancel_fee_minor': 0,
+      'cancel_message': 'Nothing is booked yet, so cancelling is free.',
+    });
+    return (id: id, already: false);
+  }
+
+  @override
+  Future<List<StayBooking>> myStays() async {
+    calls.add('myStays');
+    _maybeThrow();
+    return StayBooking.listFrom(stayRows);
+  }
+
+  @override
+  Future<Minor> cancelStay(String bookingId, Minor expectedFee, {String? reason}) async {
+    calls.add('cancelStay $bookingId $expectedFee${reason == null ? '' : ' $reason'}');
+    _maybeThrow();
+    final guest = stayRows.where((r) => r['id'] == bookingId).firstOrNull;
+    final r = guest ??
+        hostBookingRows.where((x) => x['id'] == bookingId).firstOrNull ??
+        (role == 'admin' ? deskStayRows.where((x) => x['id'] == bookingId).firstOrNull : null);
+    if (r == null) throw const ApiException('This booking was not found.');
+    if (r['status'] == 'cancelled') return (r['cancellation_charged_minor'] as int?) ?? 0;
+    if (r['status'] != 'requested' && r['status'] != 'accepted') {
+      throw const ApiException('This booking is no longer open.');
+    }
+    var fee = 0;
+    if (guest != null && role != 'admin') {
+      if (r['can_cancel'] != true) throw ApiException('${r['cancel_message']}');
+      fee = (r['cancel_fee_minor'] as int?) ?? 0;
+      if (fee != expectedFee) throw ApiException('The cancellation fee is now ${formatCad(fee)}. Check it and try again.');
+    } else {
+      if ((reason ?? '').trim().length < 3) throw const ApiException('Say why, so the guest knows.');
+      if (role != 'admin' && r['status'] == 'requested') throw const ApiException('Decline the request instead.');
+    }
+    r['status'] = 'cancelled';
+    r['cancelled_by'] = role == 'admin' ? 'admin' : guest != null ? 'customer' : 'host';
+    r['cancel_reason'] = reason?.trim();
+    r['cancellation_charged_minor'] = fee;
+    r['can_cancel'] = false;
+    r['cancel_message'] = null;
+    return fee;
+  }
+
+  @override
+  Future<String> requestTravel(TravelDraft draft, String key) async {
+    final j = draft.toJson();
+    calls.add('requestTravel $key ${[for (final e in j.entries) '${e.key}=${e.value}'].join(' ')}');
+    _maybeThrow();
+    final i = travelKeys.indexOf(key);
+    if (i >= 0) return 'travel-${i + 1}';
+    final problem = travelProblem(draft, today: TorontoTime.today());
+    if (problem != null) throw ApiException(problem);
+    travelKeys.add(key);
+    final id = 'travel-${travelKeys.length}';
+    travelRows.insert(0, {...j, 'id': id, 'status': 'requested', 'quotes': <Object?>[]});
+    return id;
+  }
+
+  @override
+  Future<List<TravelRequest>> myTravel() async {
+    calls.add('myTravel');
+    _maybeThrow();
+    return TravelRequest.listFrom(travelRows);
+  }
+
+  @override
+  Future<void> acceptTravelQuote(String quoteId, Minor expectedTotal) async {
+    calls.add('acceptTravelQuote $quoteId $expectedTotal');
+    _maybeThrow();
+    for (final r in travelRows) {
+      final quotes = (r['quotes'] as List).cast<Map<String, Object?>>();
+      final q = quotes.where((x) => x['id'] == quoteId).firstOrNull;
+      if (q == null) continue;
+      if (q['status'] == 'accepted') return;
+      if (q['status'] == 'expired') throw const ApiException('This quote has expired. Ask the desk for a new one.');
+      if (q['status'] != 'open' || r['status'] != 'quoted') throw const ApiException('This quote is no longer available.');
+      if (q['total_minor'] != expectedTotal) {
+        throw ApiException('This quote is ${formatCad(q['total_minor'] as int)}. Check it and accept again.');
+      }
+      q['status'] = 'accepted';
+      quotes.removeWhere((x) => x['status'] == 'open');
+      r['status'] = 'accepted';
+      return;
+    }
+    throw const ApiException('This quote was not found.');
+  }
+
+  @override
+  Future<void> cancelTravel(String requestId, {String? reason}) async {
+    calls.add('cancelTravel $requestId${reason == null ? '' : ' $reason'}');
+    _maybeThrow();
+    final rows = role == 'admin' ? deskTravelRows : travelRows;
+    final r = rows.where((x) => x['id'] == requestId).firstOrNull;
+    if (r == null) throw const ApiException('This request was not found.');
+    if (r['status'] == 'cancelled') return;
+    if (!['requested', 'quoted', 'accepted', 'booked'].contains(r['status'])) {
+      throw const ApiException('This request is no longer open.');
+    }
+    if (role != 'admin' && (r['status'] == 'accepted' || r['status'] == 'booked')) {
+      throw const ApiException('This is being booked with the supplier. Ask the desk to change or cancel it.');
+    }
+    if (role == 'admin' && (reason ?? '').trim().length < 3) throw const ApiException('Say why, so the customer knows.');
+    r['status'] = 'cancelled';
+    r['cancelled_by'] = role == 'admin' ? 'admin' : 'customer';
+    r['cancel_reason'] = reason?.trim();
+  }
+
+  @override
+  Future<List<Listing>> adminListings() async {
+    calls.add('adminListings');
+    _maybeThrow();
+    return Listing.listFrom(deskListingRows);
+  }
+
+  @override
+  Future<void> adminHideListing(String listingId, bool hidden, {String? note}) async {
+    calls.add('adminHideListing $listingId $hidden${note == null ? '' : ' $note'}');
+    _maybeThrow();
+    if (hidden && (note ?? '').trim().length < 3) throw const ApiException('Say why, so the host knows.');
+    final l = deskListingRows.where((x) => x['id'] == listingId).firstOrNull;
+    if (l == null) throw const ApiException('That place was not found.');
+    l['hidden_by_desk'] = hidden;
+    l['hidden_note'] = hidden ? note!.trim() : null;
+  }
+
+  @override
+  Future<List<StayBooking>> adminStays({bool openOnly = true}) async {
+    calls.add('adminStays $openOnly');
+    _maybeThrow();
+    return StayBooking.listFrom([
+      for (final b in deskStayRows)
+        if (!openOnly || b['status'] == 'requested' || b['status'] == 'accepted') b,
+    ]);
+  }
+
+  @override
+  Future<List<TravelRequest>> adminTravel({bool openOnly = true}) async {
+    calls.add('adminTravel $openOnly');
+    _maybeThrow();
+    return TravelRequest.listFrom([
+      for (final r in deskTravelRows)
+        if (!openOnly || ['requested', 'quoted', 'accepted'].contains(r['status'])) r,
+    ]);
+  }
+
+  Map<String, Object?> _deskTravel(String id) => deskTravelRows.firstWhere((r) => r['id'] == id,
+      orElse: () => throw const ApiException('That request was not found.'));
+
+  @override
+  Future<String> adminQuoteTravel(String requestId, Map<String, Object?> quote) async {
+    calls.add('adminQuoteTravel $requestId ${quote['supplier']} ${quote['valid_days']}');
+    _maybeThrow();
+    final r = _deskTravel(requestId);
+    if (r['status'] != 'requested' && r['status'] != 'quoted') {
+      throw const ApiException('This request is no longer waiting for a quote.');
+    }
+    final quotes = (r['quotes'] as List);
+    final id = '$requestId-q${quotes.length + 1}';
+    final lines = (quote['lines'] as List).cast<Map<String, Object?>>();
+    quotes.add(fakeTravelQuoteRow(id: id, supplier: quote['supplier'] as String,
+        lines: [for (final l in lines) {'label': l['label'], 'amount_minor': l['amount_minor']}],
+        terms: quote['terms'] as String));
+    r['status'] = 'quoted';
+    return id;
+  }
+
+  @override
+  Future<void> adminWithdrawTravelQuote(String quoteId) async {
+    calls.add('adminWithdrawTravelQuote $quoteId');
+    _maybeThrow();
+    for (final r in deskTravelRows) {
+      final quotes = (r['quotes'] as List).cast<Map<String, Object?>>();
+      final q = quotes.where((x) => x['id'] == quoteId).firstOrNull;
+      if (q == null) continue;
+      if (q['status'] != 'open') throw const ApiException('Only an open quote can be withdrawn.');
+      q['status'] = 'withdrawn';
+      if (!quotes.any((x) => x['status'] == 'open')) r['status'] = 'requested';
+      return;
+    }
+    throw const ApiException('That quote was not found.');
+  }
+
+  @override
+  Future<void> adminCloseTravel(String requestId, String note) async {
+    calls.add('adminCloseTravel $requestId $note');
+    _maybeThrow();
+    final r = _deskTravel(requestId);
+    if (r['status'] != 'requested' && r['status'] != 'quoted') {
+      throw const ApiException('Only a request not yet accepted can be closed.');
+    }
+    if (note.trim().length < 3) throw const ApiException('Say why, so the customer knows.');
+    r['status'] = 'closed';
+    r['closed_note'] = note.trim();
+  }
+
+  @override
+  Future<void> adminMarkTravelBooked(String requestId, String reference) async {
+    calls.add('adminMarkTravelBooked $requestId $reference');
+    _maybeThrow();
+    final r = _deskTravel(requestId);
+    if (r['status'] != 'accepted') throw const ApiException('Only an accepted quote can be marked booked.');
+    if (reference.trim().length < 3) throw const ApiException('Enter the supplier\'s booking reference.');
+    r['status'] = 'booked';
+    r['booking_reference'] = reference.trim();
+  }
 }
+
+/// A place shaped like `listing_json` (the host's or desk's side, with its address).
+Map<String, Object?> fakeListingRow({
+  String id = 'listing-1',
+  String kind = 'villa',
+  String title = 'Lakeside villa',
+  String area = 'Muskoka, Ontario',
+  int price = 80000,
+  int fee = 25000,
+  int minUnits = 2,
+  int maxGuests = 8,
+  bool active = true,
+  bool hidden = false,
+  String? hiddenNote,
+  List<String> missing = const [],
+  List<Map<String, Object?>> blocks = const [],
+  List<Map<String, Object?>> takenDays = const [],
+  int openBookings = 0,
+}) => {
+  'id': id,
+  'kind': kind,
+  'title': title,
+  'description': 'Four bedrooms on the water.',
+  'area': area,
+  'address': kind == 'yacht' ? 'Marina Quay West, berth 12' : '12 Shore Road, Port Carling',
+  'max_guests': maxGuests,
+  'bedrooms': kind == 'yacht' ? 2 : 4,
+  'price_minor': price,
+  'fee_minor': fee,
+  'min_units': minUnits,
+  'notice_hours': 48,
+  'free_cancel_days': 7,
+  'late_cancel_percent': 50,
+  'cancel_terms': cancelTermsText(7, 50),
+  'host_name': 'Vale Villas',
+  'active': active,
+  'hidden_by_desk': hidden,
+  'hidden_note': hiddenNote,
+  'missing': missing,
+  'blocks': [...blocks],
+  'taken_days': takenDays,
+  'host_email': 'host@example.com',
+  'open_bookings': openBookings,
+};
+
+/// A stay shaped like `stay_json`: three nights at the villa (or four hours on the yacht).
+Map<String, Object?> fakeStayRow({
+  String id = 'stay-1',
+  String status = 'requested',
+  bool yacht = false,
+  String? guest,
+  bool canCancel = true,
+  Minor cancelFee = 0,
+  String? cancelMessage = 'Nothing is booked yet, so cancelling is free.',
+  String? declineReason,
+  String? cancelledBy,
+  String? cancelReason,
+  Minor? charged,
+  String? note,
+}) {
+  final sub = yacht ? 255000 : 265000;
+  return {
+    'id': id,
+    'listing_id': yacht ? 'listing-2' : 'listing-1',
+    'kind': yacht ? 'yacht' : 'villa',
+    'title': yacht ? 'Harbour cruiser' : 'Lakeside villa',
+    'area': yacht ? 'Toronto Harbour' : 'Muskoka, Ontario',
+    'host_name': 'Vale Villas',
+    'check_in': yacht ? null : '2026-12-18',
+    'check_out': yacht ? null : '2026-12-21',
+    'starts_at': yacht ? '2026-12-12T19:00:00Z' : '2026-12-18T20:00:00Z',
+    'ends_at': yacht ? '2026-12-12T23:00:00Z' : '2026-12-21T16:00:00Z',
+    'units': yacht ? 4 : 3,
+    'guests': 2,
+    'lines': [
+      {'label': yacht ? '4 hours × CA\$600.00' : '3 nights × CA\$800.00', 'amount_minor': yacht ? 240000 : 240000,
+        'kind': 'price'},
+      {'label': yacht ? 'Crew and fuel' : 'Cleaning', 'amount_minor': sub - 240000, 'kind': 'fee'},
+      {'label': 'HST 13%', 'amount_minor': taxOn(sub, 1300), 'kind': 'tax'},
+    ],
+    'subtotal_minor': sub,
+    'tax_minor': taxOn(sub, 1300),
+    'total_minor': sub + taxOn(sub, 1300),
+    'cancel_terms': cancelTermsText(7, 50),
+    'note': note,
+    'status': status,
+    'respond_by': '2026-12-06T20:00:00Z',
+    'decline_reason': declineReason,
+    'cancelled_by': cancelledBy,
+    'cancel_reason': cancelReason,
+    'cancellation_charged_minor': charged,
+    'address': status == 'accepted' || status == 'completed' || guest != null
+        ? (yacht ? 'Marina Quay West, berth 12' : '12 Shore Road, Port Carling')
+        : null,
+    'can_cancel': (status == 'requested' || status == 'accepted') && canCancel,
+    'cancel_fee_minor': cancelFee,
+    'cancel_message': status == 'requested' || status == 'accepted' ? cancelMessage : null,
+    'guest_first_name': guest,
+    'guest_name': guest == null ? null : '$guest Lane',
+    'guest_email': guest == null ? null : 'avery@example.com',
+    'host_email': guest == null ? null : 'host@example.com',
+  };
+}
+
+/// A quote shaped like `travel_quote_json`.
+Map<String, Object?> fakeTravelQuoteRow({
+  String id = 'tq-1',
+  String supplier = 'Example Air',
+  String status = 'open',
+  List<Map<String, Object?>>? lines,
+  String terms = 'Changes for a fee of \$300 per person; no refunds.',
+}) {
+  final l = lines ??
+      [
+        {'label': 'Two business class seats, taxes included', 'amount_minor': 840000},
+        {'label': 'CONCIERGE service', 'amount_minor': 25000},
+      ];
+  return {
+    'id': id,
+    'supplier': supplier,
+    'lines': l,
+    'total_minor': l.fold<int>(0, (a, x) => a + (x['amount_minor'] as int)),
+    'terms': terms,
+    'valid_until': DateTime.now().toUtc().add(const Duration(days: 3)).toIso8601String(),
+    'status': status,
+  };
+}
+
+/// A hotel or flight request shaped like `travel_json` (the desk's side when [customer] is given).
+Map<String, Object?> fakeTravelRow({
+  String id = 'travel-1',
+  String kind = 'flight',
+  String status = 'requested',
+  List<Map<String, Object?>>? quotes,
+  String? reference,
+  String? closedNote,
+  String? customer,
+}) => {
+  'id': id,
+  'kind': kind,
+  'destination': kind == 'flight' ? 'London Heathrow' : 'Paris',
+  'origin': kind == 'flight' ? 'Toronto Pearson' : null,
+  'depart_on': dayIso(TorontoTime.today().add(const Duration(days: 30))),
+  'return_on': kind == 'flight' ? null : dayIso(TorontoTime.today().add(const Duration(days: 34))),
+  'travellers': 2,
+  'rooms': kind == 'flight' ? null : 1,
+  'cabin': kind == 'flight' ? 'business' : null,
+  'budget_minor': null,
+  'notes': 'Aisle seats.',
+  'status': status,
+  'booking_reference': reference,
+  'closed_note': closedNote,
+  'customer_name': customer,
+  'customer_email': customer == null ? null : 'avery@example.com',
+  'quotes': quotes ?? <Object?>[],
+};
 
 /// An offer shaped like `offer_json` (with what it still needs, and the desk's fields).
 Map<String, Object?> fakeOfferRow({

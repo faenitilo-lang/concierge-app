@@ -64,11 +64,18 @@ void main() {
     expect(PartnerKind.services.drives, isFalse);
     expect(const PartnerStatus(role: 'provider', approvedKinds: {PartnerKind.services}).offersServices, isTrue);
     expect(const PartnerStatus(role: 'provider', approvedKinds: {PartnerKind.services}).ownsCars, isFalse);
+    expect(applicationProblem(PartnerKind.host, 'Morgan Vale', '416 555 0110', ''), isNull,
+        reason: 'a company name is optional for hosts');
+    expect(PartnerKind.host.ownsCars, isFalse);
+    expect(PartnerKind.host.drives, isFalse);
+    expect(const PartnerStatus(role: 'provider', approvedKinds: {PartnerKind.host}).hosts, isTrue);
+    expect(const PartnerStatus(role: 'provider', approvedKinds: {PartnerKind.host}).offersServices, isFalse);
   });
 
   group('agrees with the database', () {
     final sql = File('../../supabase/migrations/20261206100000_supply.sql').readAsStringSync() +
-        File('../../supabase/migrations/20261209100000_addons.sql').readAsStringSync();
+        File('../../supabase/migrations/20261209100000_addons.sql').readAsStringSync() +
+        File('../../supabase/migrations/20261210100000_travel.sql').readAsStringSync();
     test('kinds, states and sentences', () {
       for (final k in PartnerKind.values) {
         expect(sql, contains("'${k.db}'"));

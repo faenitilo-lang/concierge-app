@@ -1,6 +1,6 @@
 import 'category.dart';
 
-/// Partners: people who drive, provide cars, or offer services booked with rides. Read from `partner_status()` and the desk's functions; tolerant like
+/// Partners: people who drive, provide cars, offer services booked with rides, or host places to stay. Read from `partner_status()` and the desk's functions; tolerant like
 /// the ride readers (a row that cannot be trusted is dropped).
 
 String? _str(Object? v) => v is String && v.isNotEmpty ? v : null;
@@ -16,7 +16,8 @@ enum PartnerKind {
   ownerDriver('owner_driver', 'Owner-driver', 'I drive my own luxury car.'),
   vehicleOwner('vehicle_owner', 'Car owner', 'My cars, driven by CONCIERGE chauffeurs.'),
   fleet('fleet', 'Fleet', 'A company with several cars and drivers.'),
-  services('services', 'Services', 'Photo and video, makeup and hair, spa, fitness, chef or butler, booked with rides.');
+  services('services', 'Services', 'Photo and video, makeup and hair, spa, fitness, chef or butler, booked with rides.'),
+  host('host', 'Host', 'Villas, private residences or yachts that guests book for stays and charters.');
 
   const PartnerKind(this.db, this.label, this.line);
   final String db, label, line;
@@ -204,6 +205,7 @@ class PartnerStatus {
 
   bool get ownsCars => approvedKinds.any((k) => k.ownsCars);
   bool get offersServices => approvedKinds.contains(PartnerKind.services);
+  bool get hosts => approvedKinds.contains(PartnerKind.host);
   bool get isChauffeur => role == 'chauffeur';
   List<DocumentStatus> get personal => [for (final d in documents) if (d.vehicleId == null) d];
   List<DocumentStatus> forVehicle(String id) => [for (final d in documents) if (d.vehicleId == id) d];

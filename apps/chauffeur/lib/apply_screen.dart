@@ -72,7 +72,7 @@ class _ApplyScreenState extends State<ApplyScreen> {
     }
   }
 
-  bool get _hasCompany => _kind == PartnerKind.fleet || _kind == PartnerKind.services;
+  bool get _hasCompany => _kind == PartnerKind.fleet || _kind == PartnerKind.services || _kind == PartnerKind.host;
 
   @override
   Widget build(BuildContext context) {

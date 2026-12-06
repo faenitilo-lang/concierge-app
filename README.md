@@ -5,10 +5,11 @@ The real CONCIERGE apps: luxury chauffeur rides first, then the rest of the mark
 
 ```
 packages/concierge_core   pure Dart rules shared by every app (money, car classes, ride states, quotes, Toronto time)
-apps/customer             Flutter: the customer app (iPhone, Android)
-apps/chauffeur            Flutter: CONCIERGE Partner (chauffeurs, owner-drivers, car owners, fleets)
+apps/customer             Flutter: the customer app (iPhone, Android): rides, journeys, wallet, add-ons, travel
+apps/chauffeur            Flutter: CONCIERGE Partner (chauffeurs, owner-drivers, car owners, fleets, service partners,
+                          hosts of villas, residences and yachts)
 apps/admin                Flutter web: the desk (rides, chauffeurs, cars, rates, partner applications and documents,
-                          bespoke journey quotes, business accounts and invoices)
+                          bespoke journey quotes, business accounts and invoices, wallets, add-ons, travel)
 supabase/migrations       the database: tables, row level security, and every function the apps call
 supabase/tests            SQL tests of those functions, run on a plain Postgres by tool/test_db.sh
 ```
@@ -44,7 +45,9 @@ Supabase the migrations rely on from `tool/supabase_shim.sql`, applies every mig
    check it exists under Storage after applying them.
 4. Schedule `select public.dispatch_tick();` every minute (Database > Cron) so unanswered offers move on, and
    `select public.wallet_tick();` every hour so plan months start and weekly schedules book the week ahead.
-   Also schedule `select public.addons_tick();` every five minutes so add-on requests nobody answered in time expire.
+   Also schedule `select public.addons_tick();` every five minutes so add-on requests nobody answered in time expire,
+   and `select public.travel_tick();` every five minutes so stay requests a host did not answer expire and ended stays
+   are marked completed.
 5. Make the first admin in the SQL editor: `update public.profiles set role = 'admin' where id = '<user id>';`
 6. Run an app with `--dart-define=SUPABASE_URL=https://<ref>.supabase.co --dart-define=SUPABASE_ANON_KEY=<anon key>`.
    Only the anon key ever goes in an app.
@@ -78,3 +81,12 @@ Supabase the migrations rely on from `tool/supabase_shim.sql`, applies every mig
   (Stripe replaces this, phase 1+). Cancelling is free while the partner decides and until a day before the add-on
   starts; after that the desk cancels it. The documents a service partner needs (professional liability insurance and a
   background check; a food handler certificate for chef offers) are a starting point to confirm before launch.
+- **Stays and charters** (villas, private residences, yachts) are asked for in the app and the host accepts or declines
+  within a day in the Partner app; the address is given once accepted. The total (nights or hours, the host's fee, one
+  HST line at 13%) is recorded and nothing is charged; municipal accommodation tax is not added yet. Check-in is from
+  3 PM and check-out by 11 AM, Toronto time, for every place. The host's own cancellation terms (free until so many days
+  before, then a percentage) set the fee recorded when a guest cancels. The documents a host needs (liability insurance;
+  vessel papers for a yacht) are a starting point to confirm before launch.
+- **Hotels and flights** are not connected to any supplier or API: the customer sends a request, the desk finds options
+  with hotels and airlines and sends them as quotes, and books the accepted one by hand, entering the supplier's
+  reference. Nothing is charged in the app. Selling travel in Ontario needs registration with TICO first.

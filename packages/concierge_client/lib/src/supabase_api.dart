@@ -572,4 +572,121 @@ class SupabaseConciergeApi implements ConciergeApi {
         final r = await client.rpc('admin_addons', params: {'p_open_only': openOnly});
         return [for (final a in (r is List ? r : const [])) ?RideAddon.fromJson(a)];
       });
+
+  // Travel.
+  @override
+  Future<HostDesk> myHostDesk() => _call('load your places', () async {
+        final d = HostDesk.fromJson(await client.rpc('my_host_desk'));
+        if (d == null) throw const ApiException('Could not load your places. Try again.');
+        return d;
+      });
+
+  @override
+  Future<String> saveListing(ListingDraft draft) =>
+      _call('save the place', () async => (await client.rpc('save_listing', params: {'p': draft.toJson()})) as String);
+
+  @override
+  Future<String> blockDates(String listingId, DateTime first, DateTime last, {String? note}) =>
+      _call('block those days', () async => (await client.rpc('block_dates', params: {'p_listing': listingId,
+          'p_first': dayIso(first), 'p_last': dayIso(last), 'p_note': note})) as String);
+
+  @override
+  Future<void> unblockDates(String blockId) =>
+      _call('open those days again', () => client.rpc('unblock_dates', params: {'p_block': blockId}));
+
+  @override
+  Future<String> respondStay(String bookingId, bool accept, {String? reason}) =>
+      _call(accept ? 'accept' : 'decline', () async => (await client.rpc('respond_stay',
+          params: {'p_booking': bookingId, 'p_accept': accept, 'p_reason': reason})) as String);
+
+  @override
+  Future<List<Listing>> browseStays({ListingKind? kind}) => _call('load the places',
+      () async => Listing.listFrom(await client.rpc('browse_stays', params: {'p_kind': kind?.db})));
+
+  @override
+  Future<Listing> stayListing(String listingId) => _call('load the place', () async {
+        final l = Listing.fromJson(await client.rpc('stay_listing', params: {'p_listing': listingId}));
+        if (l == null) throw const ApiException('Could not load the place. Try again.');
+        return l;
+      });
+
+  @override
+  Future<StayQuote> quoteStay(String listingId, Map<String, Object?> choice) => _call('price those dates', () async {
+        final q = StayQuote.fromJson(await client.rpc('quote_stay', params: {'p_listing': listingId, 'p': choice}));
+        if (q == null) throw const ApiException('Could not price those dates. Try again.');
+        return q;
+      });
+
+  @override
+  Future<({String id, bool already})> requestStay(String listingId, Map<String, Object?> choice, String key,
+          Minor expectedTotal) =>
+      _call('send the request', () async {
+        final r = await client.rpc('request_stay', params: {'p_listing': listingId, 'p': choice,
+          'p_idempotency_key': key, 'p_expected_total_minor': expectedTotal});
+        if (r is! Map || r['id'] is! String) throw const ApiException('Could not send the request. Try again.');
+        return (id: r['id'] as String, already: r['already'] == true);
+      });
+
+  @override
+  Future<List<StayBooking>> myStays() =>
+      _call('load your stays', () async => StayBooking.listFrom(await client.rpc('my_stays')));
+
+  @override
+  Future<Minor> cancelStay(String bookingId, Minor expectedFee, {String? reason}) => _call('cancel', () async {
+        final r = await client.rpc('cancel_stay',
+            params: {'p_booking': bookingId, 'p_expected_fee_minor': expectedFee, 'p_reason': reason});
+        return r is Map && r['fee_minor'] is int ? r['fee_minor'] as int : 0;
+      });
+
+  @override
+  Future<String> requestTravel(TravelDraft draft, String key) => _call('send the request', () async {
+        final r = await client.rpc('request_travel', params: {'p': draft.toJson(), 'p_idempotency_key': key});
+        if (r is! Map || r['id'] is! String) throw const ApiException('Could not send the request. Try again.');
+        return r['id'] as String;
+      });
+
+  @override
+  Future<List<TravelRequest>> myTravel() =>
+      _call('load your travel', () async => TravelRequest.listFrom(await client.rpc('my_travel')));
+
+  @override
+  Future<void> acceptTravelQuote(String quoteId, Minor expectedTotal) => _call('accept the quote',
+      () => client.rpc('accept_travel_quote', params: {'p_quote': quoteId, 'p_expected_total_minor': expectedTotal}));
+
+  @override
+  Future<void> cancelTravel(String requestId, {String? reason}) =>
+      _call('cancel', () => client.rpc('cancel_travel', params: {'p_request': requestId, 'p_reason': reason}));
+
+  @override
+  Future<List<Listing>> adminListings() =>
+      _call('load the places', () async => Listing.listFrom(await client.rpc('admin_listings')));
+
+  @override
+  Future<void> adminHideListing(String listingId, bool hidden, {String? note}) =>
+      _call(hidden ? 'hide the place' : 'show the place', () => client.rpc('admin_hide_listing',
+          params: {'p_listing': listingId, 'p_hidden': hidden, 'p_note': note}));
+
+  @override
+  Future<List<StayBooking>> adminStays({bool openOnly = true}) => _call('load the stays',
+      () async => StayBooking.listFrom(await client.rpc('admin_stays', params: {'p_open_only': openOnly})));
+
+  @override
+  Future<List<TravelRequest>> adminTravel({bool openOnly = true}) => _call('load the travel requests',
+      () async => TravelRequest.listFrom(await client.rpc('admin_travel', params: {'p_open_only': openOnly})));
+
+  @override
+  Future<String> adminQuoteTravel(String requestId, Map<String, Object?> quote) => _call('send the quote',
+      () async => (await client.rpc('admin_quote_travel', params: {'p_request': requestId, 'p': quote})) as String);
+
+  @override
+  Future<void> adminWithdrawTravelQuote(String quoteId) =>
+      _call('withdraw the quote', () => client.rpc('admin_withdraw_travel_quote', params: {'p_quote': quoteId}));
+
+  @override
+  Future<void> adminCloseTravel(String requestId, String note) =>
+      _call('close the request', () => client.rpc('admin_close_travel', params: {'p_request': requestId, 'p_note': note}));
+
+  @override
+  Future<void> adminMarkTravelBooked(String requestId, String reference) => _call('record the booking',
+      () => client.rpc('admin_mark_travel_booked', params: {'p_request': requestId, 'p_reference': reference}));
 }
