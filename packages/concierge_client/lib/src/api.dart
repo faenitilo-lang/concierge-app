@@ -240,4 +240,33 @@ abstract class ConciergeApi {
   Future<void> adminWithdrawTravelQuote(String quoteId);
   Future<void> adminCloseTravel(String requestId, String note);
   Future<void> adminMarkTravelBooked(String requestId, String reference);
+
+  // Concierge chat and BottlesUp events.
+  /// The customer's conversation: the newest messages, or those before [before] (a message's `seq`).
+  Future<ChatPage> myChat({int? before});
+
+  /// [key] is kept across retries: the same key twice is one message.
+  Future<({ChatMessage message, bool withDesk, bool already})> sendChat(String body, String key);
+
+  /// Asks the AI concierge to answer the newest message (the `concierge-chat` edge function). Returns what it did
+  /// (answered, handed_over, nothing...). The answer itself is read with [myChat].
+  Future<String> askConcierge();
+  Future<void> askForPerson();
+  Future<List<BottlesUpEvent>> upcomingEvents();
+  Future<void> linkRideEvent(String rideId, String eventId);
+  Future<void> unlinkRideEvent(String rideId);
+
+  /// Null when the ride is not linked to an event.
+  Future<RideEventLink?> rideEvent(String rideId);
+  Future<void> keepRideForEvent(String rideId);
+  Future<List<BottlesUpEvent>> adminEvents();
+
+  /// [event] is [eventSaveJson]'s answer. Returns its id and how many rides now need their customer's review.
+  Future<({String id, int flagged})> adminSaveEvent(Map<String, Object?> event);
+  Future<List<ChatThreadSummary>> adminChats({bool waitingOnly = true});
+  Future<DeskChat> adminChat(String threadId);
+
+  /// [key] is kept across retries. Returns whether it was already sent.
+  Future<bool> adminChatReply(String threadId, String body, String key);
+  Future<void> adminReleaseChat(String threadId);
 }

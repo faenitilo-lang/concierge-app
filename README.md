@@ -5,12 +5,15 @@ The real CONCIERGE apps: luxury chauffeur rides first, then the rest of the mark
 
 ```
 packages/concierge_core   pure Dart rules shared by every app (money, car classes, ride states, quotes, Toronto time)
-apps/customer             Flutter: the customer app (iPhone, Android): rides, journeys, wallet, add-ons, travel
+apps/customer             Flutter: the customer app (iPhone, Android): rides, journeys, wallet, add-ons, travel,
+                          the concierge chat
 apps/chauffeur            Flutter: CONCIERGE Partner (chauffeurs, owner-drivers, car owners, fleets, service partners,
                           hosts of villas, residences and yachts)
 apps/admin                Flutter web: the desk (rides, chauffeurs, cars, rates, partner applications and documents,
-                          bespoke journey quotes, business accounts and invoices, wallets, add-ons, travel)
+                          bespoke journey quotes, business accounts and invoices, wallets, add-ons, travel,
+                          chat, BottlesUp events)
 supabase/migrations       the database: tables, row level security, and every function the apps call
+supabase/functions        edge functions: concierge-chat (the AI concierge, Claude API)
 supabase/tests            SQL tests of those functions, run on a plain Postgres by tool/test_db.sh
 ```
 
@@ -34,6 +37,12 @@ tool/test_db.sh
 for d in packages/concierge_client apps/customer apps/chauffeur apps/admin; do (cd $d && flutter test); done
 ```
 
+```bash
+node --experimental-strip-types --test supabase/functions/concierge-chat/*.test.ts
+```
+
+The edge function's tests need Node 22.6+ and no network: the model and the database are replaced by fakes.
+
 `tool/test_db.sh` needs a local Postgres 15+ (it creates a scratch database `concierge_test`, adds the few parts of
 Supabase the migrations rely on from `tool/supabase_shim.sql`, applies every migration and runs every test).
 
@@ -48,8 +57,13 @@ Supabase the migrations rely on from `tool/supabase_shim.sql`, applies every mig
    Also schedule `select public.addons_tick();` every five minutes so add-on requests nobody answered in time expire,
    and `select public.travel_tick();` every five minutes so stay requests a host did not answer expire and ended stays
    are marked completed.
-5. Make the first admin in the SQL editor: `update public.profiles set role = 'admin' where id = '<user id>';`
-6. Run an app with `--dart-define=SUPABASE_URL=https://<ref>.supabase.co --dart-define=SUPABASE_ANON_KEY=<anon key>`.
+5. Deploy the AI concierge (optional: without it every question goes to a person at the desk):
+   `supabase functions deploy concierge-chat`, then
+   `supabase secrets set ANTHROPIC_API_KEY=<key> CONCIERGE_MODEL=<model id>`. The Anthropic key is a secret of the
+   edge function only; it never goes in an app. The function reads the model from `CONCIERGE_MODEL`, so it can be
+   changed without a new release. If either secret is missing, the function hands every conversation to the desk.
+6. Make the first admin in the SQL editor: `update public.profiles set role = 'admin' where id = '<user id>';`
+7. Run an app with `--dart-define=SUPABASE_URL=https://<ref>.supabase.co --dart-define=SUPABASE_ANON_KEY=<anon key>`.
    Only the anon key ever goes in an app.
 
 ## Stand-ins until the real providers are connected
@@ -90,3 +104,16 @@ Supabase the migrations rely on from `tool/supabase_shim.sql`, applies every mig
 - **Hotels and flights** are not connected to any supplier or API: the customer sends a request, the desk finds options
   with hotels and airlines and sends them as quotes, and books the accepted one by hand, entering the supplier's
   reference. Nothing is charged in the app. Selling travel in Ontario needs registration with TICO first.
+- **The concierge** is an AI (Claude, through the `concierge-chat` edge function) and says so on screen. It answers in
+  the app's Concierge tab and can prepare a ride (to a listed event, with a time if the customer gave one), a bespoke
+  journey request, places to stay, or a hotel or flight request; each opens as a screen the customer checks and books
+  themselves. It never books, cancels, changes or pays for anything, never states a price (the app's own quote does),
+  and only names events the desk has listed. It hands the conversation to a person when asked, when it cannot help,
+  when the model fails, or after 60 AI answers a day per customer (`chat_ai_per_day`); a customer may send 30 messages
+  an hour (`chat_customer_per_hour`). Desk replies and hand-backs are in the admin app's Chat page. There is no push
+  notification yet: the app reads the conversation when it is opened and while it is on screen. The website's chat
+  is still the prototype's; it is not connected to this database.
+- **BottlesUp events** are typed in by the desk on the Events page (title, venue, address and position, Toronto time,
+  an optional https link). Nothing reads BottlesUp's own systems or database. A customer links a ride whose pickup is
+  within 12 hours of an event; when the desk changes the event's time or address, or takes it down, the linked rides
+  still to come are flagged and the customer reviews them (the ride never changes by itself).

@@ -1275,6 +1275,273 @@ class FakeApi implements ConciergeApi {
     r['status'] = 'booked';
     r['booking_reference'] = reference.trim();
   }
+
+  // Concierge chat and BottlesUp events, kept as rows that change the way the database's would.
+  final chatRows = <Map<String, Object?>>[];
+  final _chatKeys = <String, Map<String, Object?>>{};
+  bool chatWithDesk = false;
+  int _seq = 0;
+
+  /// What the concierge answers to the newest customer line: a reply and an optional suggestion (as the database
+  /// keeps it). Null: the concierge is not set up, so the conversation goes to the desk.
+  ({String reply, Map<String, Object?>? suggestion})? Function(String question)? conciergeAnswers;
+
+  final eventRows = <Map<String, Object?>>[];
+
+  /// False: the events functions are missing on this server (the migration is not applied).
+  bool eventsSetUp = true;
+
+  /// Thrown (once) by [rideEvent], as when the connection drops.
+  Object? rideEventError;
+
+  /// Thrown (once) by [askConcierge], as when the edge function cannot be reached.
+  Object? askConciergeError;
+
+  void _events() {
+    if (!eventsSetUp) throw const ApiException('This is not set up on this server yet.', notSetUp: true);
+  }
+  final rideEventRows = <String, Map<String, Object?>>{};
+  final deskEventRows = <Map<String, Object?>>[];
+  int eventFlagged = 0;
+  final deskThreadRows = <Map<String, Object?>>[];
+  final deskChatRows = <String, Map<String, Object?>>{};
+  final _deskKeys = <String>{};
+
+  Map<String, Object?> _line(String sender, String body, {Object? suggestion, String? key, String? author}) {
+    _seq++;
+    return {
+      'id': 'msg-$_seq',
+      'seq': _seq,
+      'sender': sender,
+      'body': body,
+      'suggestion': suggestion,
+      'created_at': DateTime.utc(2026, 12, 6, 20).add(Duration(minutes: _seq)).toIso8601String(),
+      'author': author,
+      if (key != null) 'key': key,
+    };
+  }
+
+  void _toDesk(String body) {
+    if (chatWithDesk) return;
+    chatWithDesk = true;
+    chatRows.add(_line('system', body));
+  }
+
+  @override
+  Future<ChatPage> myChat({int? before}) async {
+    calls.add('myChat${before == null ? '' : ' $before'}');
+    _maybeThrow();
+    final older = [for (final r in chatRows) if (before == null || (r['seq'] as int) < before) r];
+    final page = older.length > 50 ? older.sublist(older.length - 50) : older;
+    return ChatPage.fromJson({'with_desk': chatWithDesk, 'messages': page, 'more': older.length > page.length})!;
+  }
+
+  @override
+  Future<({ChatMessage message, bool withDesk, bool already})> sendChat(String body, String key) async {
+    calls.add('sendChat $key $body');
+    _maybeThrow();
+    if (key.length < 8 || key.length > 80) throw const ApiException('Something went wrong. Try again.');
+    final had = _chatKeys[key];
+    if (had != null) return (message: ChatMessage.fromJson(had)!, withDesk: chatWithDesk, already: true);
+    final b = body.trim();
+    if (b.isEmpty || b.length > chatMaxLength) throw const ApiException('Write a message (up to 2,000 characters).');
+    final row = _line('customer', b, key: key);
+    chatRows.add(row);
+    _chatKeys[key] = row;
+    return (message: ChatMessage.fromJson(row)!, withDesk: chatWithDesk, already: false);
+  }
+
+  @override
+  Future<String> askConcierge() async {
+    calls.add('askConcierge');
+    _maybeThrow();
+    final e = askConciergeError;
+    if (e != null) {
+      askConciergeError = null;
+      throw e;
+    }
+    if (chatWithDesk) return 'nothing';
+    final last = chatRows.isEmpty ? null : chatRows.last;
+    if (last == null || last['sender'] != 'customer') return 'nothing';
+    final answer = conciergeAnswers?.call(last['body'] as String);
+    if (answer == null) {
+      _toDesk('The concierge could not answer just now, so a person at the desk answers here.');
+      return 'handed_over';
+    }
+    chatRows.add(_line('concierge', answer.reply, suggestion: answer.suggestion));
+    return 'answered';
+  }
+
+  @override
+  Future<void> askForPerson() async {
+    calls.add('askForPerson');
+    _maybeThrow();
+    _toDesk('You asked for a person. Someone at the desk answers here.');
+  }
+
+  @override
+  Future<List<BottlesUpEvent>> upcomingEvents() async {
+    calls.add('upcomingEvents');
+    _maybeThrow();
+    _events();
+    return BottlesUpEvent.listFrom([for (final e in eventRows) if (e['active'] != false) e]);
+  }
+
+  DateTime? _ridePickup(String rideId) =>
+      details[rideId]?.summary.pickupAt ?? [for (final r in rides) if (r.id == rideId) r.pickupAt].firstOrNull;
+
+  @override
+  Future<void> linkRideEvent(String rideId, String eventId) async {
+    calls.add('linkRideEvent $rideId $eventId');
+    _maybeThrow();
+    final at = _ridePickup(rideId);
+    if (at == null) throw const ApiException('This ride was not found.');
+    final row = [for (final e in eventRows) if (e['id'] == eventId && e['active'] != false) e].firstOrNull;
+    final e = BottlesUpEvent.fromJson(row);
+    if (e == null) throw const ApiException('This event is not available any more.');
+    if (!e.isAround(at)) throw const ApiException('This ride is not around the time of the event.');
+    rideEventRows[rideId] = {'event': row, 'needs_review': false, 'was_starts_at': null, 'was_address': null,
+        'taken_down': false};
+  }
+
+  @override
+  Future<void> unlinkRideEvent(String rideId) async {
+    calls.add('unlinkRideEvent $rideId');
+    _maybeThrow();
+    rideEventRows.remove(rideId);
+  }
+
+  @override
+  Future<RideEventLink?> rideEvent(String rideId) async {
+    calls.add('rideEvent $rideId');
+    _maybeThrow();
+    _events();
+    final e = rideEventError;
+    if (e != null) {
+      rideEventError = null;
+      throw e;
+    }
+    return RideEventLink.fromJson(rideEventRows[rideId]);
+  }
+
+  @override
+  Future<void> keepRideForEvent(String rideId) async {
+    calls.add('keepRideForEvent $rideId');
+    _maybeThrow();
+    final r = rideEventRows[rideId];
+    if (r == null) throw const ApiException('This ride is not linked to an event.');
+    r['needs_review'] = false;
+    r['was_starts_at'] = null;
+    r['was_address'] = null;
+  }
+
+  @override
+  Future<List<BottlesUpEvent>> adminEvents() async {
+    calls.add('adminEvents');
+    _maybeThrow();
+    return BottlesUpEvent.listFrom(deskEventRows);
+  }
+
+  @override
+  Future<({String id, int flagged})> adminSaveEvent(Map<String, Object?> event) async {
+    calls.add('adminSaveEvent ${[for (final e in event.entries) if (e.key != 'place') '${e.key}=${e.value}'].join(' ')}');
+    _maybeThrow();
+    final place = event['place'] is Map ? Place((event['place'] as Map)['label'] as String,
+        (event['place'] as Map)['address'] as String, 0, 0) : null;
+    final problem = eventProblem(title: event['title'] as String? ?? '', venue: event['venue'] as String? ?? '',
+        place: place, startsAt: DateTime.tryParse(event['starts_at'] as String? ?? ''),
+        endsAt: DateTime.tryParse(event['ends_at'] as String? ?? ''), url: event['url'] as String?);
+    if (problem != null) throw ApiException(problem);
+    final id = event['id'] as String?;
+    if (id != null) {
+      final i = deskEventRows.indexWhere((e) => e['id'] == id);
+      if (i < 0) throw const ApiException('That event was not found.');
+      deskEventRows[i] = {...deskEventRows[i], ...event};
+      return (id: id, flagged: eventFlagged);
+    }
+    final newId = 'event-${deskEventRows.length + 1}';
+    deskEventRows.insert(0, {...event, 'id': newId, 'linked_rides': 0});
+    return (id: newId, flagged: 0);
+  }
+
+  @override
+  Future<List<ChatThreadSummary>> adminChats({bool waitingOnly = true}) async {
+    calls.add('adminChats $waitingOnly');
+    _maybeThrow();
+    return ChatThreadSummary.listFrom(
+        [for (final t in deskThreadRows) if (!waitingOnly || (t['with_desk'] == true && t['waiting_since'] != null)) t]);
+  }
+
+  Map<String, Object?> _deskChat(String threadId) {
+    final c = deskChatRows[threadId];
+    if (c == null) throw const ApiException('That conversation was not found.');
+    return c;
+  }
+
+  @override
+  Future<DeskChat> adminChat(String threadId) async {
+    calls.add('adminChat $threadId');
+    _maybeThrow();
+    return DeskChat.fromJson(_deskChat(threadId))!;
+  }
+
+  @override
+  Future<bool> adminChatReply(String threadId, String body, String key) async {
+    calls.add('adminChatReply $threadId $key $body');
+    _maybeThrow();
+    final c = _deskChat(threadId);
+    if (key.length < 8 || key.length > 80) throw const ApiException('Something went wrong. Try again.');
+    if (_deskKeys.contains(key)) return true;
+    final b = body.trim();
+    if (b.isEmpty || b.length > 4000) throw const ApiException('Write a reply (up to 4,000 characters).');
+    _deskKeys.add(key);
+    (c['messages'] as List).add(_line('desk', b, author: 'Morgan'));
+    c['with_desk'] = true;
+    c['waiting_since'] = null;
+    for (final t in deskThreadRows) {
+      if (t['id'] == threadId) {
+        t['with_desk'] = true;
+        t['waiting_since'] = null;
+      }
+    }
+    return false;
+  }
+
+  @override
+  Future<void> adminReleaseChat(String threadId) async {
+    calls.add('adminReleaseChat $threadId');
+    _maybeThrow();
+    final c = _deskChat(threadId);
+    if (c['with_desk'] != true) return;
+    c['with_desk'] = false;
+    c['waiting_since'] = null;
+    (c['messages'] as List).add(_line('system', 'The concierge answers here again. Ask for a person any time.'));
+    for (final t in deskThreadRows) {
+      if (t['id'] == threadId) {
+        t['with_desk'] = false;
+        t['waiting_since'] = null;
+      }
+    }
+  }
+}
+
+/// An event shaped like `event_json`.
+Map<String, Object?> fakeEventRow({String id = 'event-1', String title = 'Winter Warehouse Night',
+        DateTime? startsAt, Duration length = const Duration(hours: 5), bool active = true, int? linkedRides,
+        String address = '132 Queens Quay E, Toronto'}) {
+  final s = startsAt ?? DateTime.now().toUtc().add(const Duration(days: 2));
+  return {
+    'id': id,
+    'source': 'bottlesup',
+    'title': title,
+    'venue': 'The Warehouse',
+    'place': {'label': 'The Warehouse', 'address': address, 'lat': 43.644, 'lng': -79.3667},
+    'starts_at': s.toIso8601String(),
+    'ends_at': s.add(length).toIso8601String(),
+    'url': 'https://example.com/events/winter',
+    'active': active,
+    if (linkedRides != null) 'linked_rides': linkedRides,
+  };
 }
 
 /// A place shaped like `listing_json` (the host's or desk's side, with its address).

@@ -689,4 +689,83 @@ class SupabaseConciergeApi implements ConciergeApi {
   @override
   Future<void> adminMarkTravelBooked(String requestId, String reference) => _call('record the booking',
       () => client.rpc('admin_mark_travel_booked', params: {'p_request': requestId, 'p_reference': reference}));
+
+  // Concierge chat and BottlesUp events.
+  @override
+  Future<ChatPage> myChat({int? before}) => _call('load the conversation', () async {
+        final p = ChatPage.fromJson(await client.rpc('my_chat', params: {'p_before': before}));
+        if (p == null) throw const ApiException('Could not load the conversation. Try again.');
+        return p;
+      });
+
+  @override
+  Future<({ChatMessage message, bool withDesk, bool already})> sendChat(String body, String key) =>
+      _call('send the message', () async {
+        final r = await client.rpc('send_chat', params: {'p_body': body, 'p_key': key});
+        final m = r is Map ? ChatMessage.fromJson(r['message']) : null;
+        if (r is! Map || m == null) throw const ApiException('Could not send the message. Try again.');
+        return (message: m, withDesk: r['with_desk'] == true, already: r['already'] == true);
+      });
+
+  @override
+  Future<String> askConcierge() => _call('reach the concierge', () async {
+        final r = await client.functions.invoke('concierge-chat', body: const {});
+        final d = r.data;
+        return d is Map && d['status'] is String ? d['status'] as String : 'nothing';
+      });
+
+  @override
+  Future<void> askForPerson() => _call('reach the desk', () => client.rpc('ask_for_person'));
+
+  @override
+  Future<List<BottlesUpEvent>> upcomingEvents() =>
+      _call('load the events', () async => BottlesUpEvent.listFrom(await client.rpc('upcoming_events')));
+
+  @override
+  Future<void> linkRideEvent(String rideId, String eventId) => _call('link the event',
+      () => client.rpc('link_ride_event', params: {'p_ride': rideId, 'p_event': eventId}));
+
+  @override
+  Future<void> unlinkRideEvent(String rideId) =>
+      _call('unlink the event', () => client.rpc('unlink_ride_event', params: {'p_ride': rideId}));
+
+  @override
+  Future<RideEventLink?> rideEvent(String rideId) => _call('load the event',
+      () async => RideEventLink.fromJson(await client.rpc('ride_event', params: {'p_ride': rideId})));
+
+  @override
+  Future<void> keepRideForEvent(String rideId) =>
+      _call('keep the ride', () => client.rpc('keep_ride_for_event', params: {'p_ride': rideId}));
+
+  @override
+  Future<List<BottlesUpEvent>> adminEvents() =>
+      _call('load the events', () async => BottlesUpEvent.listFrom(await client.rpc('admin_events')));
+
+  @override
+  Future<({String id, int flagged})> adminSaveEvent(Map<String, Object?> event) => _call('save the event', () async {
+        final r = await client.rpc('admin_save_event', params: {'p': event});
+        if (r is! Map || r['id'] is! String) throw const ApiException('Could not save the event. Try again.');
+        return (id: r['id'] as String, flagged: r['flagged'] is int ? r['flagged'] as int : 0);
+      });
+
+  @override
+  Future<List<ChatThreadSummary>> adminChats({bool waitingOnly = true}) => _call('load the conversations',
+      () async => ChatThreadSummary.listFrom(await client.rpc('admin_chats', params: {'p_waiting_only': waitingOnly})));
+
+  @override
+  Future<DeskChat> adminChat(String threadId) => _call('load the conversation', () async {
+        final c = DeskChat.fromJson(await client.rpc('admin_chat', params: {'p_thread': threadId}));
+        if (c == null) throw const ApiException('Could not load the conversation. Try again.');
+        return c;
+      });
+
+  @override
+  Future<bool> adminChatReply(String threadId, String body, String key) => _call('send the reply', () async {
+        final r = await client.rpc('admin_chat_reply', params: {'p_thread': threadId, 'p_body': body, 'p_key': key});
+        return r is Map && r['already'] == true;
+      });
+
+  @override
+  Future<void> adminReleaseChat(String threadId) =>
+      _call('hand it back', () => client.rpc('admin_release_chat', params: {'p_thread': threadId}));
 }

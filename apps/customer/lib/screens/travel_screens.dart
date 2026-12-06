@@ -96,6 +96,9 @@ class TravelScreenState extends State<TravelScreen> {
     reload();
   }
 
+  /// Opened from the concierge: show this kind of place (null: every kind).
+  void showKind(ListingKind? k) => k == _kind ? reload() : _filter(k);
+
   Future<void> _open(Widget screen, String sent) async {
     final done = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => screen));
     if (done == true && mounted) setState(() => _notice = sent);

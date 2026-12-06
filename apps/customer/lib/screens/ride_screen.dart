@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../app.dart';
 import 'addons_screens.dart';
+import 'ride_event_section.dart';
 
 /// One ride: where it stands, the chauffeur and car, the price, its add-ons, the history, and cancelling (fee shown
 /// first).
@@ -130,6 +131,8 @@ class _RideScreenState extends State<RideScreen> {
                 const SizedBox(height: 8),
                 const StandInNote('Payment is not connected yet: nothing has been charged.'),
                 RideAddonsSection(rideId: widget.rideId),
+                RideEventSection(rideId: widget.rideId, pickupAt: r.summary.pickupAt,
+                    canChange: !r.summary.status.isFinal),
                 const SizedBox(height: 24),
                 const Eyebrow('History'),
                 for (final e in r.events.reversed)

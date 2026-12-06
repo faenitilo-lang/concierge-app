@@ -8,8 +8,14 @@ import 'ride_screen.dart';
 
 /// Book a ride: where, which car, when; the database prices it; the customer books exactly that price.
 class BookScreen extends StatefulWidget {
-  const BookScreen({super.key, required this.onBooked, this.now});
+  const BookScreen({super.key, required this.onBooked, this.now, this.initial, this.eventId});
   final VoidCallback onBooked;
+
+  /// A ride the concierge prepared (opened from the chat): the customer checks it and books it here.
+  final BookingDraft? initial;
+
+  /// The BottlesUp event the ride is for: linked once it is booked.
+  final String? eventId;
 
   /// The clock (tests pass one).
   final DateTime Function()? now;
@@ -18,7 +24,7 @@ class BookScreen extends StatefulWidget {
 }
 
 class _BookScreenState extends State<BookScreen> {
-  final _draft = BookingDraft();
+  late final BookingDraft _draft = widget.initial ?? BookingDraft();
   Quote? _quote;
 
   /// One key per booking attempt: kept across retries of the same draft (so a lost answer never books twice),
@@ -133,6 +139,14 @@ class _BookScreenState extends State<BookScreen> {
         _draft.creditMinor = 0;
         _key = const Uuid().v4();
       });
+      if (widget.eventId != null) {
+        try {
+          await api.linkRideEvent(booked, widget.eventId!);
+        } on ApiException {
+          // The ride is booked; its page offers the event again.
+        }
+        if (!mounted) return;
+      }
       widget.onBooked();
       await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RideScreen(rideId: booked)));
     } on ApiException catch (e) {
@@ -176,6 +190,17 @@ class _BookScreenState extends State<BookScreen> {
       appBar: AppBar(title: const Wordmark(size: 18)),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 32), children: [
         Text('Where to?', style: Theme.of(context).textTheme.headlineMedium),
+        if (widget.initial != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            widget.eventId != null
+                ? 'Prepared by the concierge for a BottlesUp event. Check every detail and the price before you book; '
+                    'the ride is linked to the event once it is booked.'
+                : 'Prepared by the concierge. Check every detail and the price before you book.',
+            key: const Key('prefilled-note'),
+            style: const TextStyle(color: Palette.muted),
+          ),
+        ],
         const SizedBox(height: 8),
         TextButton.icon(
           key: const Key('bespoke'),

@@ -4,7 +4,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'addons_page.dart';
 import 'business_page.dart';
+import 'chat_page.dart';
 import 'chauffeurs_page.dart';
+import 'events_page.dart';
 import 'journeys_page.dart';
 import 'partners_page.dart';
 import 'rates_page.dart';
@@ -112,6 +114,8 @@ class _AdminShellState extends State<AdminShell> {
               NavigationRailDestination(icon: Icon(Icons.account_balance_wallet_outlined), label: Text('Wallets')),
               NavigationRailDestination(icon: Icon(Icons.spa_outlined), label: Text('Add-ons')),
               NavigationRailDestination(icon: Icon(Icons.luggage_outlined), label: Text('Travel')),
+              NavigationRailDestination(icon: Icon(Icons.forum_outlined), label: Text('Chat')),
+              NavigationRailDestination(icon: Icon(Icons.celebration_outlined), label: Text('Events')),
             ],
           ),
           const VerticalDivider(width: 1),
@@ -124,7 +128,9 @@ class _AdminShellState extends State<AdminShell> {
             5 => BusinessPage(now: widget.now, pickDate: widget.pickDate),
             6 => const WalletPage(),
             7 => const AddonsPage(),
-            _ => const TravelPage(),
+            8 => const TravelPage(),
+            9 => const DeskChatsPage(),
+            _ => const EventsPage(),
           }),
         ]),
       );

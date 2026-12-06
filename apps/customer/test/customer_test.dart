@@ -195,6 +195,7 @@ void main() {
       await openRide(t, fakeDetail());
       expect(find.text('Robin is confirmed'), findsOneWidget);
       expect(find.text('Black GMC Yukon Denali · WXYZ987'), findsOneWidget);
+      await reveal(t, find.text('Booked.'));
       expect(find.text('Booked.'), findsOneWidget);
     });
 
