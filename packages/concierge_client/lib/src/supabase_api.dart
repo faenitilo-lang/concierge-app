@@ -756,6 +756,27 @@ class SupabaseConciergeApi implements ConciergeApi {
       });
 
   @override
+  Future<PersonAccount> adminAccount(String userId) => _call('read that account',
+      () async => PersonAccount.fromJson(await client.rpc('admin_account', params: {'p_user': userId})));
+
+  @override
+  Future<bool> deskCloseAccount(String userId, String reason) => _call('close that account', () async {
+        try {
+          final r = await client.functions.invoke('delete-account', body: {'user_id': userId, 'reason': reason});
+          final d = r.data;
+          return d is Map && d['already'] == true;
+        } on FunctionException catch (e) {
+          final d = e.details;
+          if ((e.status == 409 || e.status == 400) && d is Map && d['error'] is String) {
+            throw ApiException(d['error'] as String);
+          }
+          if (e.status == 404) throw const ApiException('This is not set up on this server yet.', notSetUp: true);
+          dev.log('close that account failed: ${e.status}', name: 'concierge');
+          throw const ApiException('The account could not be closed just now. Try again.');
+        }
+      });
+
+  @override
   Future<void> deleteMyAccount() => _call('close your account', () async {
         try {
           await client.functions.invoke('delete-account', body: const {});

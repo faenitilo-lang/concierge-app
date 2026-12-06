@@ -1630,6 +1630,35 @@ class FakeApi implements ConciergeApi {
     _userId = null;
     _users.add(null);
   }
+
+  /// Accounts the desk can look up, by id, and the closings asked for.
+  final personAccounts = <String, PersonAccount>{};
+  Completer<void>? closeGate;
+
+  @override
+  Future<PersonAccount> adminAccount(String userId) async {
+    calls.add('adminAccount $userId');
+    _maybeThrow();
+    final a = personAccounts[userId];
+    if (a == null) throw const ApiException('That account was not found.');
+    return a;
+  }
+
+  /// Like the database: a reason, not an admin, nothing still to come; twice is harmless.
+  @override
+  Future<bool> deskCloseAccount(String userId, String reason) async {
+    calls.add('deskCloseAccount $userId|$reason');
+    await closeGate?.future;
+    _maybeThrow();
+    final a = personAccounts[userId];
+    if (a == null) throw const ApiException('That account was not found.');
+    if (a.role == 'admin') throw const ApiException('This is a desk account: take the admin role away first.');
+    if (reason.trim().length < 3) throw const ApiException('Say why the account is closed.');
+    if (a.closed) return true;
+    if (a.blockers.isNotEmpty) throw ApiException(a.blockers.first);
+    personAccounts[userId] = PersonAccount(id: a.id, role: a.role, closedAt: DateTime.utc(2026, 12, 6, 15));
+    return false;
+  }
 }
 
 /// An event shaped like `event_json`.

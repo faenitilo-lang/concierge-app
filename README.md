@@ -11,7 +11,7 @@ apps/chauffeur            Flutter: CONCIERGE Partner (chauffeurs, owner-drivers,
                           hosts of villas, residences and yachts)
 apps/admin                Flutter web: the desk (rides, chauffeurs, cars, rates, partner applications and documents,
                           bespoke journey quotes, business accounts and invoices, wallets, add-ons, travel,
-                          chat, BottlesUp events, health)
+                          chat, BottlesUp events, health, closing an account for someone)
 supabase/migrations       the database: tables, row level security, and every function the apps call
 supabase/functions        edge functions: concierge-chat (the AI concierge, Claude API), delete-account
 supabase/tests            SQL tests of those functions, run on a plain Postgres by tool/test_db.sh
@@ -67,7 +67,8 @@ Supabase the migrations rely on from `tool/supabase_shim.sql`, applies every mig
    changed without a new release. If either secret is missing, the function hands every conversation to the desk.
 6. Deploy account closing: `supabase functions deploy delete-account` (the stores require that people can delete
    their account from the app). It closes the account in the database, then removes the sign-in with a soft delete,
-   so the records that point at the person stay valid. Check once on the real project what a soft-deleted user keeps
+   so the records that point at the person stay valid. The desk's Accounts page uses the same function to close an
+   account for someone who cannot use the app (the database checks the caller is an admin). Check once on the real project what a soft-deleted user keeps
    in `auth.users` (the email in particular) and say so in the privacy policy.
 7. Make the first admin in the SQL editor: `update public.profiles set role = 'admin' where id = '<user id>';`
 8. Run an app with `--dart-define=SUPABASE_URL=https://<ref>.supabase.co --dart-define=SUPABASE_ANON_KEY=<anon key>`.

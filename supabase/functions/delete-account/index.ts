@@ -1,7 +1,7 @@
 // Supabase Edge Function `delete-account`: closes the signed-in person's account. Deployed with
 //   supabase functions deploy delete-account
-// SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase. It closes only the account
-// of the person whose sign-in it is given.
+// SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase. It closes the account of the
+// person whose sign-in it is given, or, for an admin who names someone (`user_id`, `reason`), that person's account.
 
 import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 import { closeAccount, CORS, type Deps } from './handler.ts';
@@ -37,7 +37,8 @@ const deps: Deps = {
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
-  const out = await closeAccount(req.method, req.headers.get('Authorization'), deps);
+  const body = await req.json().catch(() => null);
+  const out = await closeAccount(req.method, req.headers.get('Authorization'), deps, body);
   return new Response(JSON.stringify(out.body), {
     status: out.status,
     headers: { ...CORS, 'Content-Type': 'application/json' },

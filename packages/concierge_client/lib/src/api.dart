@@ -31,6 +31,31 @@ class ChauffeurAdmin {
 }
 
 /// A person found by email (to make them a chauffeur).
+/// Where an account stands, for the desk (`admin_account`).
+class PersonAccount {
+  const PersonAccount({required this.id, this.name, this.role = 'customer', this.closedAt, this.blockers = const []});
+  final String id;
+  final String? name;
+  final String role;
+  final DateTime? closedAt;
+
+  /// What stops it being closed, in the words shown to the person. Empty once closed.
+  final List<String> blockers;
+  bool get closed => closedAt != null;
+
+  static PersonAccount fromJson(Object? j) {
+    if (j is! Map || j['id'] is! String) throw const ApiException('That account was not found.');
+    final b = j['blockers'];
+    return PersonAccount(
+      id: j['id'] as String,
+      name: j['name'] is String ? j['name'] as String : null,
+      role: j['role'] is String ? j['role'] as String : 'customer',
+      closedAt: j['closed_at'] is String ? DateTime.tryParse(j['closed_at'] as String) : null,
+      blockers: [if (b is List) for (final x in b) if (x is String) x],
+    );
+  }
+}
+
 class Person {
   const Person(this.id, this.name, this.role);
   final String id;
@@ -307,4 +332,11 @@ abstract class ConciergeApi {
   /// Closes the signed-in person's account (the `delete-account` edge function) and forgets the sign-in on this
   /// device. Refused, with the reason, while something is still to come.
   Future<void> deleteMyAccount();
+
+  /// The desk: where someone's account stands.
+  Future<PersonAccount> adminAccount(String userId);
+
+  /// The desk closes someone's account (the `delete-account` edge function with their id and the reason). Returns
+  /// true when it was already closed. Refused, with the reason, while something is still to come.
+  Future<bool> deskCloseAccount(String userId, String reason);
 }

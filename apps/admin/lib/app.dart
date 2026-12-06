@@ -2,6 +2,7 @@ import 'package:concierge_client/concierge_client.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'accounts_page.dart';
 import 'addons_page.dart';
 import 'business_page.dart';
 import 'chat_page.dart';
@@ -118,6 +119,7 @@ class _AdminShellState extends State<AdminShell> {
               NavigationRailDestination(icon: Icon(Icons.forum_outlined), label: Text('Chat')),
               NavigationRailDestination(icon: Icon(Icons.celebration_outlined), label: Text('Events')),
               NavigationRailDestination(icon: Icon(Icons.monitor_heart_outlined), label: Text('Health')),
+              NavigationRailDestination(icon: Icon(Icons.person_off_outlined), label: Text('Accounts')),
             ],
           ),
           const VerticalDivider(width: 1),
@@ -133,7 +135,8 @@ class _AdminShellState extends State<AdminShell> {
             8 => const TravelPage(),
             9 => const DeskChatsPage(),
             10 => const EventsPage(),
-            _ => HealthPage(onOpen: (i) => setState(() => _tab = i)),
+            11 => HealthPage(onOpen: (i) => setState(() => _tab = i)),
+            _ => const AccountsPage(),
           }),
         ]),
       );
