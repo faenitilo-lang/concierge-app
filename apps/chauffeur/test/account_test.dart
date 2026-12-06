@@ -41,6 +41,18 @@ void main() {
     expect((t.widget(find.byKey(const Key('my-data'))) as SelectableText).data, contains('"display_name": "Sam"'));
   });
 
+  testWidgets('the account menu: your details, with which name customers see', (t) async {
+    final api = await start(t);
+    await menu(t, 'menu-details');
+    expect(api.calls, contains('myDetails'));
+    expect(find.text('Your details'), findsOneWidget);
+    expect(find.text(partnerNameNote), findsOneWidget);
+    await t.enterText(find.byKey(const Key('details-phone')), '416 555 0100');
+    await t.tap(find.byKey(const Key('details-save')));
+    await t.pumpAndSettle();
+    expect(api.me.phone, '416 555 0100');
+  });
+
   testWidgets('the account menu: sign out', (t) async {
     final api = await start(t);
     await menu(t, 'menu-sign-out');

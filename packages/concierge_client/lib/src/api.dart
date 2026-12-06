@@ -38,6 +38,17 @@ class Person {
   final String role;
 }
 
+/// The signed-in person's own details.
+class MyDetails {
+  const MyDetails({this.name, this.phone, this.email});
+  final String? name, phone, email;
+
+  static MyDetails fromJson(Object? j) {
+    String? s(Object? v) => v is String && v.isNotEmpty ? v : null;
+    return j is Map ? MyDetails(name: s(j['name']), phone: s(j['phone']), email: s(j['email'])) : const MyDetails();
+  }
+}
+
 /// Every call an app makes. One implementation talks to Supabase; tests use a fake.
 abstract class ConciergeApi {
   // Signing in.
@@ -278,6 +289,14 @@ abstract class ConciergeApi {
 
   /// What the desk watches: the scheduled jobs and what is waiting for a person (admins only).
   Future<List<HealthCheck>> adminHealth();
+
+  Future<MyDetails> myDetails();
+
+  /// Name (required) and phone (empty for none). Returns what was saved.
+  Future<MyDetails> updateMyDetails(String name, String phone);
+
+  /// Asks to change the sign-in email: a link goes to the new address, and nothing changes until it is opened.
+  Future<void> changeEmail(String email);
 
   /// Everything kept about the signed-in person, as readable JSON text.
   Future<String> myData();

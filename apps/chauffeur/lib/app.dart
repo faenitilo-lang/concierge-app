@@ -11,6 +11,9 @@ import 'services_tab.dart';
 import 'stays_tab.dart';
 
 /// CONCIERGE Partner: for chauffeurs, owner-drivers, car owners, fleets and service partners.
+/// Customers see the name the desk approved with the partner application, not this one.
+const partnerNameNote = 'Customers see the name on your partner application; ask the desk to change it.';
+
 class ChauffeurApp extends StatelessWidget {
   const ChauffeurApp({super.key, required this.api, this.refreshEvery = const Duration(seconds: 10), this.now,
       this.pickers = const Pickers()});
@@ -125,11 +128,14 @@ class _PartnerHomeState extends State<PartnerHome> {
           return;
         }
         Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => v == 'help'
-                ? const HelpScreen(askHere: 'Contact the CONCIERGE desk.')
-                : const CloseAccountScreen()));
+            builder: (_) => switch (v) {
+                  'help' => const HelpScreen(askHere: 'Contact the CONCIERGE desk.'),
+                  'details' => const DetailsScreen(note: partnerNameNote),
+                  _ => const CloseAccountScreen(),
+                }));
       },
       itemBuilder: (_) => const [
+        PopupMenuItem(value: 'details', child: Text('Your details', key: Key('menu-details'))),
         PopupMenuItem(value: 'help', child: Text('Privacy, terms and help', key: Key('menu-help'))),
         PopupMenuItem(value: 'sign-out', child: Text('Sign out', key: Key('menu-sign-out'))),
         PopupMenuItem(value: 'close', child: Text('Close my account', key: Key('menu-close'))),

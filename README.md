@@ -73,7 +73,10 @@ Supabase the migrations rely on from `tool/supabase_shim.sql`, applies every mig
 8. Run an app with `--dart-define=SUPABASE_URL=https://<ref>.supabase.co --dart-define=SUPABASE_ANON_KEY=<anon key>`.
    Only the anon key ever goes in an app. For a store build also give `--dart-define=SUPPORT_EMAIL=...`,
    `--dart-define=PRIVACY_URL=https://...` and `--dart-define=TERMS_URL=https://...`; what is not given is not shown.
-9. Open the admin app's **Health** page: every scheduled job should read zero. What each line means and what to do is
+9. Keep **Secure email change** on (Authentication > Providers > Email; it is on by default) and set the Site URL
+   and the email templates to CONCIERGE's own. The apps' Your details page says a confirmation link goes to both the
+   current and the new address, which is what that setting does.
+10. Open the admin app's **Health** page: every scheduled job should read zero. What each line means and what to do is
    in [docs/launch/MONITORING.md](docs/launch/MONITORING.md).
 
 ## Stand-ins until the real providers are connected

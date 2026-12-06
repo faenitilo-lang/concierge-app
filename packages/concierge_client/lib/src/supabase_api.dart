@@ -719,6 +719,33 @@ class SupabaseConciergeApi implements ConciergeApi {
       });
 
   @override
+  Future<MyDetails> myDetails() =>
+      _call('load your details', () async => MyDetails.fromJson(await client.rpc('my_details')));
+
+  @override
+  Future<MyDetails> updateMyDetails(String name, String phone) => _call('save your details', () async =>
+      MyDetails.fromJson(await client.rpc('update_my_details', params: {'p_name': name, 'p_phone': phone})));
+
+  @override
+  Future<void> changeEmail(String email) async {
+    try {
+      await client.auth.updateUser(UserAttributes(email: email.trim()));
+    } on AuthException catch (e) {
+      final t = e.message.toLowerCase();
+      dev.log('change email failed: ${e.statusCode}', name: 'concierge');
+      if (t.contains('already')) throw const ApiException('Another account uses that email address.');
+      if (t.contains('rate') || t.contains('security purposes')) {
+        throw const ApiException('Wait a minute before asking again.');
+      }
+      if (t.contains('invalid')) throw const ApiException('That email address does not look right.');
+      throw const ApiException('Could not change your email. Try again.');
+    } catch (e) {
+      dev.log('change email failed: $e', name: 'concierge');
+      throw const ApiException('Could not change your email. Check your connection and try again.');
+    }
+  }
+
+  @override
   Future<String> myData() => _call('get a copy of your data',
       () async => const JsonEncoder.withIndent('  ').convert(await client.rpc('my_data')));
 

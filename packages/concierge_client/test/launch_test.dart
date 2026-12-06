@@ -47,8 +47,9 @@ void main() {
       expect(RegExp(r'/\* PrivacyInfo\.xcprivacy in Resources \*/,').allMatches(project), hasLength(1), reason: app);
       expect(project, contains('path = PrivacyInfo.xcprivacy;'), reason: app);
     }
-    // The customer app never asks for a phone number; the Partner application does.
-    expect(declared('customer'), isNot(contains('PhoneNumber')));
+    // A customer may add a phone number (Your details); the Partner application asks for one.
+    expect(declared('customer'), contains('PhoneNumber'));
+    expect(declared('customer'), isNot(contains('PhotosorVideos')));
     expect(declared('chauffeur'), containsAll(['PhoneNumber', 'PhotosorVideos']));
   });
 

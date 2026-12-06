@@ -1567,6 +1567,39 @@ class FakeApi implements ConciergeApi {
     return HealthCheck.listFrom(healthRows);
   }
 
+  /// The person's details, and the email changes asked for.
+  MyDetails me = const MyDetails(name: 'Avery Lane', email: 'avery@example.test');
+  final emailChanges = <String>[];
+
+  /// When set, saving details and changing the email wait for it, so a test can tap again meanwhile.
+  Completer<void>? detailsGate;
+
+  @override
+  Future<MyDetails> myDetails() async {
+    calls.add('myDetails');
+    _maybeThrow();
+    return me;
+  }
+
+  /// Like the database: a name is required; the rest of its checks are tested there.
+  @override
+  Future<MyDetails> updateMyDetails(String name, String phone) async {
+    calls.add('updateMyDetails $name|$phone');
+    await detailsGate?.future;
+    _maybeThrow();
+    final n = name.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (n.isEmpty) throw const ApiException('Type your name.');
+    return me = MyDetails(name: n, phone: phone.trim().isEmpty ? null : phone.trim(), email: me.email);
+  }
+
+  @override
+  Future<void> changeEmail(String email) async {
+    calls.add('changeEmail $email');
+    await detailsGate?.future;
+    _maybeThrow();
+    emailChanges.add(email);
+  }
+
   /// What `my_data` answers.
   Map<String, Object?> myDataRows = {'account': {'email': 'avery@example.test'}};
 

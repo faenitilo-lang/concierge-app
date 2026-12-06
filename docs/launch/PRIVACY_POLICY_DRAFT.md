@@ -11,7 +11,8 @@ Last updated: [date].
 ## What we keep, and why
 
 - **Your name and email address**, to sign you in and so your chauffeur, partner or our desk can address you.
-  Partners also give us a **phone number** so the desk can reach them.
+  Partners also give us a **phone number** so the desk can reach them; a customer may add one (Your details), and
+  can change or remove it there.
 - **Pickup and drop-off places and times**, to price, book and carry out your rides and bookings.
 - **A chauffeur's position while online**, to offer nearby rides and to show a customer where their chauffeur is.
   We keep the latest position only, not a history, and remove it once the chauffeur is offline and not on a ride.

@@ -112,6 +112,181 @@ class HelpScreen extends StatelessWidget {
   }
 }
 
+/// The signed-in person's name, phone number and sign-in email.
+class DetailsScreen extends StatefulWidget {
+  const DetailsScreen({super.key, this.note});
+
+  /// Said under the name (the Partner app explains which name customers see).
+  final String? note;
+  @override
+  State<DetailsScreen> createState() => _DetailsScreenState();
+}
+
+/// The sentence for an email that cannot be sent, or null when it can be.
+String? emailProblem(String typed, String? current) {
+  final e = typed.trim();
+  if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e)) return 'That email address does not look right.';
+  if (current != null && e.toLowerCase() == current.toLowerCase()) return 'That is already your email address.';
+  return null;
+}
+
+class _DetailsScreenState extends State<DetailsScreen> {
+  final _name = TextEditingController(), _phone = TextEditingController(), _email = TextEditingController();
+  MyDetails? _details;
+  ApiException? _loadError;
+  String? _error, _emailError, _emailSent;
+  bool _saving = false, _sending = false;
+
+  ConciergeApi get _api => ApiScope.of(context);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_details == null && _loadError == null) _load();
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    _email.dispose();
+    super.dispose();
+  }
+
+  void _show(MyDetails d) {
+    _details = d;
+    _name.text = d.name ?? '';
+    _phone.text = d.phone ?? '';
+  }
+
+  Future<void> _load() async {
+    setState(() => _loadError = null);
+    try {
+      final d = await _api.myDetails();
+      if (mounted) setState(() => _show(d));
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _loadError = e);
+    }
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final m = ScaffoldMessenger.of(context);
+    try {
+      final d = await _api.updateMyDetails(_name.text, _phone.text);
+      if (!mounted) return;
+      setState(() {
+        _show(d);
+        _saving = false;
+      });
+      m
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Saved.')));
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.message;
+          _saving = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _changeEmail() async {
+    if (_sending) return;
+    final typed = _email.text.trim();
+    final problem = emailProblem(typed, _details?.email);
+    setState(() {
+      _emailError = problem;
+      _emailSent = null;
+    });
+    if (problem != null) return;
+    setState(() => _sending = true);
+    try {
+      await _api.changeEmail(typed);
+      if (!mounted) return;
+      setState(() {
+        final old = _details?.email ?? 'your current email';
+        _emailSent = 'We sent a confirmation link to $typed and one to $old. Your email changes once both are '
+            'opened; until then, sign in with $old.';
+        _email.clear();
+        _sending = false;
+      });
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() {
+          _emailError = e.message;
+          _sending = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = _details;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Your details')),
+      body: d == null
+          ? (_loadError != null ? ErrorPanel(_loadError!, onRetry: _load) : const Center(child: CircularProgressIndicator()))
+          : ListView(padding: const EdgeInsets.all(20), children: [
+              TextField(key: const Key('details-name'), controller: _name, enabled: !_saving,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(labelText: 'Your name')),
+              if (widget.note != null)
+                Padding(padding: const EdgeInsets.only(top: 6),
+                    child: Text(widget.note!, style: const TextStyle(color: Palette.muted))),
+              const SizedBox(height: 12),
+              TextField(key: const Key('details-phone'), controller: _phone, enabled: !_saving,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(labelText: 'Phone (optional)', hintText: '+1 416 555 0100')),
+              if (_error != null)
+                Padding(padding: const EdgeInsets.only(top: 8),
+                    child: Text(_error!, key: const Key('details-error'), style: const TextStyle(color: Palette.danger))),
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: FilledButton(
+                  key: const Key('details-save'),
+                  style: FilledButton.styleFrom(minimumSize: const Size(96, 40)),
+                  onPressed: _saving ? null : _save,
+                  child: Text(_saving ? 'Saving…' : 'Save'),
+                ),
+              ),
+              const SizedBox(height: 32),
+              const Eyebrow('Sign-in email'),
+              const SizedBox(height: 8),
+              Text(d.email ?? 'Not known', key: const Key('details-email')),
+              const SizedBox(height: 12),
+              TextField(key: const Key('new-email'), controller: _email, enabled: !_sending,
+                  keyboardType: TextInputType.emailAddress, autocorrect: false,
+                  decoration: const InputDecoration(labelText: 'New email address')),
+              if (_emailError != null)
+                Padding(padding: const EdgeInsets.only(top: 8),
+                    child: Text(_emailError!, key: const Key('email-error'),
+                        style: const TextStyle(color: Palette.danger))),
+              if (_emailSent != null)
+                Padding(padding: const EdgeInsets.only(top: 8),
+                    child: Text(_emailSent!, key: const Key('email-sent'))),
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton(
+                  key: const Key('change-email'),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(96, 40)),
+                  onPressed: _sending ? null : _changeEmail,
+                  child: Text(_sending ? 'Sending…' : 'Change email'),
+                ),
+              ),
+            ]),
+    );
+  }
+}
+
 /// Everything CONCIERGE keeps about the signed-in person, as text to copy and keep.
 class MyDataScreen extends StatefulWidget {
   const MyDataScreen({super.key});

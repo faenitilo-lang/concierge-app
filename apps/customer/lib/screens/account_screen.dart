@@ -24,6 +24,15 @@ class AccountScreen extends StatelessWidget {
         const StandInNote('Saved cards and receipts arrive when payments are connected.'),
         const SizedBox(height: 24),
         ListTile(
+          key: const Key('open-details'),
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.person_outline),
+          title: const Text('Your details'),
+          subtitle: const Text('Name, phone and sign-in email'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DetailsScreen())),
+        ),
+        ListTile(
           key: const Key('open-help'),
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.help_outline),

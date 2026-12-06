@@ -81,7 +81,7 @@ Data linked to the person, not used for tracking, used for App Functionality onl
 |---|---|---|---|
 | Name | yes | yes | account, shown to the chauffeur or desk |
 | Email Address | yes | yes | sign-in |
-| Phone Number | no | yes | so the desk can reach a partner (the customer app does not ask for one) |
+| Phone Number | yes | yes | so the desk can reach a partner; a customer may add one in Your details (optional) |
 | User ID | yes | yes | the account |
 | Precise Location | yes | yes | pickup and drop-off places (customer); where the chauffeur is while online (Partner) |
 | Purchase History | yes | yes | rides, bookings, invoices and payments recorded |
@@ -99,7 +99,7 @@ encrypted in transit, people can ask for deletion (in the app and the web page a
 | Category: data type | Customer | Partner | Optional? | Purpose |
 |---|---|---|---|---|
 | Personal info: Name, Email address, User IDs | yes | yes | | Account management, App functionality |
-| Personal info: Phone number | no | yes | | App functionality (the desk reaches the partner) |
+| Personal info: Phone number | yes | yes | optional for customers | App functionality (the desk reaches the person) |
 | Location: Precise location | yes | yes | required to book or go online | App functionality |
 | Financial info: Purchase history | yes | yes | | App functionality |
 | Messages: Other in-app messages | yes | yes | | App functionality, Customer support |

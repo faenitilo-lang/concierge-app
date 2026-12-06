@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:concierge_client/concierge_client.dart';
 import 'package:concierge_client/testing.dart';
 import 'package:concierge_customer/app.dart';
@@ -188,6 +190,127 @@ void main() {
       expect(find.byKey(const Key('my-data')), findsOneWidget);
       expect(find.byKey(const Key('copy-data')), findsOneWidget);
       expect(api.calls.where((c) => c == 'myData'), hasLength(2));
+    });
+
+    testWidgets('your details: the name and phone are saved, tidied by the database', (t) async {
+      final api = await openAccount(t);
+      await tapKey(t, 'open-details');
+      expect(api.calls, contains('myDetails'));
+      expect(find.text('Your details'), findsOneWidget);
+      expect((t.widget(find.byKey(const Key('details-name'))) as TextField).controller!.text, 'Avery Lane');
+      expect((t.widget(find.byKey(const Key('details-phone'))) as TextField).controller!.text, '');
+      expect(find.text('avery@example.test'), findsOneWidget);
+      await t.enterText(find.byKey(const Key('details-name')), '  Avery   Lane-Moss ');
+      await t.enterText(find.byKey(const Key('details-phone')), ' +1 416 555 0100 ');
+      await tapKey(t, 'details-save');
+      expect(api.calls, contains('updateMyDetails   Avery   Lane-Moss | +1 416 555 0100 '));
+      expect(api.me.name, 'Avery Lane-Moss');
+      expect((t.widget(find.byKey(const Key('details-name'))) as TextField).controller!.text, 'Avery Lane-Moss');
+      expect((t.widget(find.byKey(const Key('details-phone'))) as TextField).controller!.text, '+1 416 555 0100');
+      expect(find.text('Saved.'), findsOneWidget);
+      expect(find.byKey(const Key('details-error')), findsNothing);
+    });
+
+    testWidgets('your details: a refusal is said in the database\'s words and what was typed stays', (t) async {
+      final api = await openAccount(t);
+      await tapKey(t, 'open-details');
+      await t.enterText(find.byKey(const Key('details-name')), '   ');
+      await tapKey(t, 'details-save');
+      expect(find.text('Type your name.'), findsOneWidget);
+      expect(find.byKey(const Key('details-error')), findsOneWidget);
+      expect(find.text('Saved.'), findsNothing);
+      expect(api.me.name, 'Avery Lane');
+      expect((t.widget(find.byKey(const Key('details-name'))) as TextField).controller!.text, '   ');
+      // Saving again works and clears the sentence.
+      await t.enterText(find.byKey(const Key('details-name')), 'Avery');
+      await tapKey(t, 'details-save');
+      expect(find.byKey(const Key('details-error')), findsNothing);
+      expect(api.me.name, 'Avery');
+    });
+
+    testWidgets('your details: a second tap while saving does nothing', (t) async {
+      final api = await openAccount(t);
+      await tapKey(t, 'open-details');
+      api.detailsGate = Completer<void>();
+      await t.tap(find.byKey(const Key('details-save')));
+      await t.pump();
+      expect(find.text('Saving…'), findsOneWidget);
+      await t.tap(find.byKey(const Key('details-save')), warnIfMissed: false);
+      await t.pump();
+      api.detailsGate!.complete();
+      await t.pumpAndSettle();
+      expect(api.calls.where((c) => c.startsWith('updateMyDetails')), hasLength(1));
+      expect(find.text('Save'), findsOneWidget);
+    });
+
+    testWidgets('your details: details that cannot be read are said, with Try again', (t) async {
+      final api = await openAccount(t);
+      api.nextError = const ApiException('Could not load. Check your connection and try again.');
+      await tapKey(t, 'open-details');
+      expect(find.text('Could not load. Check your connection and try again.'), findsOneWidget);
+      expect(find.byKey(const Key('details-name')), findsNothing);
+      await t.tap(find.text('Try again'));
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('details-name')), findsOneWidget);
+      expect(api.calls.where((c) => c == 'myDetails'), hasLength(2));
+    });
+
+    testWidgets('your details: changing the email sends a link; the old one works until it is opened', (t) async {
+      final api = await openAccount(t);
+      await tapKey(t, 'open-details');
+      await t.enterText(find.byKey(const Key('new-email')), 'not an email');
+      await tapKey(t, 'change-email');
+      expect(find.text('That email address does not look right.'), findsOneWidget);
+      await t.enterText(find.byKey(const Key('new-email')), ' AVERY@example.test ');
+      await tapKey(t, 'change-email');
+      expect(find.text('That is already your email address.'), findsOneWidget);
+      expect(api.emailChanges, isEmpty);
+      await t.enterText(find.byKey(const Key('new-email')), ' avery.new@example.test ');
+      await tapKey(t, 'change-email');
+      expect(api.emailChanges, ['avery.new@example.test']);
+      expect(find.byKey(const Key('email-error')), findsNothing);
+      expect(
+          find.text('We sent a confirmation link to avery.new@example.test and one to avery@example.test. Your email '
+              'changes once both are opened; until then, sign in with avery@example.test.'),
+          findsOneWidget);
+      expect((t.widget(find.byKey(const Key('new-email'))) as TextField).controller!.text, '');
+      expect((t.widget(find.byKey(const Key('details-email'))) as Text).data, 'avery@example.test');
+      expect(find.text('Change email'), findsOneWidget, reason: 'ready to send again');
+      // A new attempt replaces the earlier answer.
+      await t.enterText(find.byKey(const Key('new-email')), 'nope');
+      await tapKey(t, 'change-email');
+      expect(find.byKey(const Key('email-sent')), findsNothing);
+      expect(find.byKey(const Key('email-error')), findsOneWidget);
+    });
+
+    testWidgets('your details: an email change refused is said, and a second tap meanwhile does nothing', (t) async {
+      final api = await openAccount(t);
+      await tapKey(t, 'open-details');
+      await t.enterText(find.byKey(const Key('new-email')), 'taken@example.test');
+      api.detailsGate = Completer<void>();
+      api.nextError = const ApiException('Another account uses that email address.');
+      await reveal(t, find.byKey(const Key('change-email')));
+      await t.tap(find.byKey(const Key('change-email')));
+      await t.pump();
+      expect(find.text('Sending…'), findsOneWidget);
+      await t.tap(find.byKey(const Key('change-email')), warnIfMissed: false);
+      await t.pump();
+      api.detailsGate!.complete();
+      await t.pumpAndSettle();
+      expect(api.calls.where((c) => c.startsWith('changeEmail')), hasLength(1));
+      expect(find.text('Another account uses that email address.'), findsOneWidget);
+      expect(find.byKey(const Key('email-sent')), findsNothing);
+      expect((t.widget(find.byKey(const Key('new-email'))) as TextField).controller!.text, 'taken@example.test');
+      expect(find.text('Change email'), findsOneWidget);
+    });
+
+    test('an email is checked before it is sent', () {
+      expect(emailProblem('a@b.ca', 'x@y.ca'), isNull);
+      expect(emailProblem(' a@b.ca ', null), isNull);
+      expect(emailProblem('a@b', null), 'That email address does not look right.');
+      expect(emailProblem('a b@c.ca', null), 'That email address does not look right.');
+      expect(emailProblem('@c.ca', null), 'That email address does not look right.');
+      expect(emailProblem('A@B.ca', 'a@b.CA'), 'That is already your email address.');
     });
 
     test('only an email address and https links are shown', () {
