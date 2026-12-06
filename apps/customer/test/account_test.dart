@@ -245,6 +245,7 @@ void main() {
 
     testWidgets('your details: details that cannot be read are said, with Try again', (t) async {
       final api = await openAccount(t);
+      await reveal(t, find.byKey(const Key('open-details')));
       api.nextError = const ApiException('Could not load. Check your connection and try again.');
       await tapKey(t, 'open-details');
       expect(find.text('Could not load. Check your connection and try again.'), findsOneWidget);

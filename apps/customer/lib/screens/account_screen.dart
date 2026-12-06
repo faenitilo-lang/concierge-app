@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'business_screens.dart';
 import 'lost_property.dart';
+import 'saved_places_screen.dart';
 import 'wallet_screens.dart';
 
 class AccountScreen extends StatelessWidget {
@@ -32,6 +33,15 @@ class AccountScreen extends StatelessWidget {
           subtitle: const Text('Name, phone and sign-in email'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DetailsScreen())),
+        ),
+        ListTile(
+          key: const Key('open-places'),
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.bookmark_outline),
+          title: const Text('Saved places'),
+          subtitle: const Text('Home, Work and others, offered first when you book'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SavedPlacesScreen())),
         ),
         ListTile(
           key: const Key('open-lost'),

@@ -643,6 +643,53 @@ class FakeApi implements ConciergeApi {
     return false;
   }
 
+  /// Saved places as the database keeps them (kept in order by name), the recent ones, and a gate that holds a
+  /// save or a removal until completed.
+  List<SavedPlace> savedPlaces = [];
+  List<Place> recentPlaces = [];
+  Completer<void>? placeGate;
+
+  @override
+  Future<MyPlaces> myPlaces() async {
+    calls.add('myPlaces');
+    _maybeThrow();
+    final saved = List.of(savedPlaces)..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    return MyPlaces(saved, [
+      for (final p in recentPlaces)
+        if (!savedPlaces.any((s) => s.place.address == p.address)) p,
+    ]);
+  }
+
+  @override
+  Future<bool> savePlace(String name, Place place) async {
+    calls.add('savePlace $name|${place.label}');
+    await placeGate?.future;
+    _maybeThrow();
+    final problem = placeNameProblem(name);
+    if (problem != null) throw ApiException(problem);
+    final n = name.trim();
+    final i = savedPlaces.indexWhere((s) => s.name.toLowerCase() == n.toLowerCase());
+    if (i >= 0) {
+      final old = savedPlaces[i];
+      if (old.name == n && old.place.address == place.address && old.place.label == place.label) return true;
+      savedPlaces[i] = SavedPlace(old.id, n, place);
+      return false;
+    }
+    if (savedPlaces.length >= savedPlacesMax) throw const ApiException('You can save up to 10 places. Remove one first.');
+    savedPlaces.add(SavedPlace('place-${savedPlaces.length + 1}', n, place));
+    return false;
+  }
+
+  @override
+  Future<bool> removePlace(String id) async {
+    calls.add('removePlace $id');
+    await placeGate?.future;
+    _maybeThrow();
+    final before = savedPlaces.length;
+    savedPlaces.removeWhere((s) => s.id == id);
+    return savedPlaces.length == before;
+  }
+
   /// Lost property: every report, as the desk sees it (the fake gives each side all of it). [lostGate] holds a
   /// report, an answer or a close until completed.
   List<LostItem> lostItems = [];

@@ -443,6 +443,22 @@ class SupabaseConciergeApi implements ConciergeApi {
       });
 
   @override
+  Future<MyPlaces> myPlaces() =>
+      _call('load your places', () async => MyPlaces.fromJson(await client.rpc('my_places')));
+
+  @override
+  Future<bool> savePlace(String name, Place place) => _call('save the place', () async {
+        final r = await client.rpc('save_place', params: {'p_name': name, 'p_place': place.toJson()});
+        return r is Map && r['already'] == true;
+      });
+
+  @override
+  Future<bool> removePlace(String id) => _call('remove the place', () async {
+        final r = await client.rpc('remove_place', params: {'p_id': id});
+        return r is Map && r['already'] == true;
+      });
+
+  @override
   Future<bool> reportLostItem(String rideId, String description) => _call('send the report', () async {
         final r = await client.rpc('report_lost_item', params: {'p_ride': rideId, 'p_description': description});
         return r is Map && r['already'] == true;

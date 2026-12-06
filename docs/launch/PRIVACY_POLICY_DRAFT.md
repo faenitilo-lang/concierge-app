@@ -24,6 +24,8 @@ Last updated: [date].
 - **Ratings you give a finished ride**, and any comment, to keep the service good. Our desk reads them; a chauffeur
   sees only their own average once they have five ratings, never who gave which. If you close your account, your
   comments are removed (the stars stay in the chauffeur's average).
+- **Places you save** (Home, Work and others), to offer them first when you book. Only you see them; closing your
+  account removes them. The places of your recent rides are offered too, from your rides.
 - **Something you left in a car**: what you describe, and the chauffeur's and our answers, to find it and give it
   back. The chauffeur who drove you sees what you left and your first name only, never your phone number or email;
   our desk arranges the return.

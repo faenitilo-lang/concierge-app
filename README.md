@@ -6,7 +6,7 @@ The real CONCIERGE apps: luxury chauffeur rides first, then the rest of the mark
 ```
 packages/concierge_core   pure Dart rules shared by every app (money, car classes, ride states, quotes, Toronto time)
 apps/customer             Flutter: the customer app (iPhone, Android): rides, journeys, wallet, add-ons, travel,
-                          the concierge chat
+                          the concierge chat, ratings, lost property, saved places
 apps/chauffeur            Flutter: CONCIERGE Partner (chauffeurs, owner-drivers, car owners, fleets, service partners,
                           hosts of villas, residences and yachts)
 apps/admin                Flutter web: the desk (rides, chauffeurs, cars, rates, partner applications and documents,
