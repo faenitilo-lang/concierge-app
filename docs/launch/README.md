@@ -33,6 +33,7 @@ ask, not what the answer is.
 ## What the repository already does for the stores
 
 - Both apps let a person close their account themselves (Account > Close my account; the Partner app's account menu).
+- Both apps give a person a copy of everything kept about their account (Privacy and help > Get a copy of my data).
 - Both apps show what is kept and why, the terms and privacy links when configured, a support address when configured,
   and "In an emergency, call 911."
 - Android: `INTERNET` is declared in each app's main manifest (Flutter adds it only to debug builds; without it a store

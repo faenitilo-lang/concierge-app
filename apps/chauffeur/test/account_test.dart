@@ -31,6 +31,16 @@ void main() {
     expect(find.textContaining('Concierge tab'), findsNothing, reason: 'partners have no Concierge tab');
   });
 
+  testWidgets('the account menu: a copy of my data, for partners too', (t) async {
+    final api = await start(t, setUp: (a) => a.myDataRows = {'partner': {'chauffeur': {'display_name': 'Sam'}}});
+    await menu(t, 'menu-help');
+    await t.scrollUntilVisible(find.byKey(const Key('get-my-data')), 300);
+    await t.tap(find.byKey(const Key('get-my-data')));
+    await t.pumpAndSettle();
+    expect(api.calls, contains('myData'));
+    expect((t.widget(find.byKey(const Key('my-data'))) as SelectableText).data, contains('"display_name": "Sam"'));
+  });
+
   testWidgets('the account menu: sign out', (t) async {
     final api = await start(t);
     await menu(t, 'menu-sign-out');

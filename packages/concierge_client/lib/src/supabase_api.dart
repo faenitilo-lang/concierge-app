@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:developer' as dev;
 import 'dart:typed_data';
 
@@ -716,6 +717,10 @@ class SupabaseConciergeApi implements ConciergeApi {
         if (r is! Map || m == null) throw const ApiException('Could not send the message. Try again.');
         return (message: m, withDesk: r['with_desk'] == true, already: r['already'] == true);
       });
+
+  @override
+  Future<String> myData() => _call('get a copy of your data',
+      () async => const JsonEncoder.withIndent('  ').convert(await client.rpc('my_data')));
 
   @override
   Future<List<String>> closureBlockers() => _call('check your account', () async {

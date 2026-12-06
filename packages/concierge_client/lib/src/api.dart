@@ -279,6 +279,9 @@ abstract class ConciergeApi {
   /// What the desk watches: the scheduled jobs and what is waiting for a person (admins only).
   Future<List<HealthCheck>> adminHealth();
 
+  /// Everything kept about the signed-in person, as readable JSON text.
+  Future<String> myData();
+
   /// What stops the signed-in person closing their account, in the database's words. Empty: nothing.
   Future<List<String>> closureBlockers();
 

@@ -3,6 +3,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:concierge_core/concierge_core.dart';
 
@@ -1564,6 +1565,16 @@ class FakeApi implements ConciergeApi {
     calls.add('adminHealth');
     _maybeThrow();
     return HealthCheck.listFrom(healthRows);
+  }
+
+  /// What `my_data` answers.
+  Map<String, Object?> myDataRows = {'account': {'email': 'avery@example.test'}};
+
+  @override
+  Future<String> myData() async {
+    calls.add('myData');
+    _maybeThrow();
+    return const JsonEncoder.withIndent('  ').convert(myDataRows);
   }
 
   /// What stops this person closing their account (the database's sentences).

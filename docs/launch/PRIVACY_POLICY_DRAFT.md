@@ -54,7 +54,8 @@ your name, for [six years / the period the law requires], and partner documents 
 
 - **Close your account** at any time in the app (Account > Close my account). If something is still to come, the app
   says what to finish first. You can also ask at [support email] or [account deletion web page].
-- **Ask for a copy** of what we keep about you, or for a correction, at [support email]. We answer within 30 days.
+- **Get a copy** of what we keep about you at any time in the app (Privacy and help > Get a copy of my data), or ask
+  at [support email]; ask there for a correction too. We answer within 30 days.
 - **Complain** to our privacy officer, [name, email], and if you are not satisfied, to the Office of the Privacy
   Commissioner of Canada.
 

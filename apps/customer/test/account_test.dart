@@ -153,6 +153,43 @@ void main() {
       expect(find.text('Copied.'), findsOneWidget);
     });
 
+    testWidgets('a copy of my data: read from the database, shown and copied', (t) async {
+      String? copied;
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
+        return null;
+      });
+      final api = await openAccount(t, setUp: (a) => a.myDataRows = {
+            'account': {'email': 'avery@example.test', 'name': 'Avery Lane'},
+            'rides': [{'id': 'r1'}],
+          });
+      await tapKey(t, 'open-help');
+      await tapKey(t, 'get-my-data');
+      expect(api.calls.where((c) => c == 'myData'), hasLength(1));
+      expect(find.text('A copy of my data'), findsOneWidget);
+      final shown = (t.widget(find.byKey(const Key('my-data'))) as SelectableText).data!;
+      expect(shown, contains('"name": "Avery Lane"'));
+      expect(shown, contains('\n  "rides": [\n'), reason: 'indented, to read');
+      await t.tap(find.byKey(const Key('copy-data')));
+      await t.pumpAndSettle();
+      expect(copied, shown);
+      expect(find.text('Copied.'), findsOneWidget);
+    });
+
+    testWidgets('a copy of my data that cannot be read: said, and Try again', (t) async {
+      final api = await openAccount(t);
+      await tapKey(t, 'open-help');
+      api.nextError = const ApiException('Could not get a copy of your data. Try again.');
+      await tapKey(t, 'get-my-data');
+      expect(find.text('Could not get a copy of your data. Try again.'), findsOneWidget);
+      expect(find.byKey(const Key('copy-data')), findsNothing);
+      await t.tap(find.text('Try again'));
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('my-data')), findsOneWidget);
+      expect(find.byKey(const Key('copy-data')), findsOneWidget);
+      expect(api.calls.where((c) => c == 'myData'), hasLength(2));
+    });
+
     test('only an email address and https links are shown', () {
       const bad = SupportConfig(email: 'help at example', privacyUrl: 'http://example.com/p', termsUrl: 'https://');
       expect(bad.shownEmail, isNull);

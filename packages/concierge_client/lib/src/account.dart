@@ -63,6 +63,17 @@ class HelpScreen extends StatelessWidget {
           ),
         const Text('Nothing is sold or used for advertising. You can close your account from the Account page at any '
             'time.'),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton(
+            key: const Key('get-my-data'),
+            style: OutlinedButton.styleFrom(minimumSize: const Size(96, 40)),
+            onPressed: () =>
+                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MyDataScreen())),
+            child: const Text('Get a copy of my data'),
+          ),
+        ),
         if (privacy != null) ...[
           const SizedBox(height: 8),
           SelectableText('Full privacy policy: $privacy', key: const Key('privacy-url')),
@@ -97,6 +108,64 @@ class HelpScreen extends StatelessWidget {
         const SizedBox(height: 8),
         const Text('In an emergency, call 911.', style: TextStyle(fontWeight: FontWeight.w600)),
       ]),
+    );
+  }
+}
+
+/// Everything CONCIERGE keeps about the signed-in person, as text to copy and keep.
+class MyDataScreen extends StatefulWidget {
+  const MyDataScreen({super.key});
+  @override
+  State<MyDataScreen> createState() => _MyDataScreenState();
+}
+
+class _MyDataScreenState extends State<MyDataScreen> {
+  String? _data;
+  ApiException? _error;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_data == null && _error == null) _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _error = null);
+    try {
+      final d = await ApiScope.of(context).myData();
+      if (mounted) setState(() => _data = d);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = _data;
+    return Scaffold(
+      appBar: AppBar(title: const Text('A copy of my data'), actions: [
+        if (d != null)
+          IconButton(
+            key: const Key('copy-data'),
+            tooltip: 'Copy',
+            icon: const Icon(Icons.copy),
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: d));
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Copied.')));
+              }
+            },
+          ),
+      ]),
+      body: d == null
+          ? (_error != null ? ErrorPanel(_error!, onRetry: _load) : const Center(child: CircularProgressIndicator()))
+          : ListView(padding: const EdgeInsets.all(20), children: [
+              const Text('Everything CONCIERGE keeps about your account, as of now. Copy it to keep it. Documents you '
+                  'uploaded are listed, not included: ask the desk for copies.'),
+              const SizedBox(height: 12),
+              SelectableText(d, key: const Key('my-data'),
+                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
+            ]),
     );
   }
 }
