@@ -57,7 +57,7 @@ void main() {
       expect(
           tabsFor(const PartnerStatus(role: 'chauffeur', approvedKinds: {PartnerKind.chauffeur, PartnerKind.services}))
               .map((t) => t.name),
-          ['drive', 'requests', 'documents', 'offers', 'hours']);
+          ['drive', 'journeys', 'requests', 'documents', 'offers', 'hours']);
       expect(tabsFor(const PartnerStatus(role: 'customer', application: null)).map((t) => t.name), ['documents']);
     });
 

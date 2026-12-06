@@ -6,6 +6,7 @@ import 'cars_tab.dart';
 import 'documents_tab.dart';
 import 'drive_tab.dart';
 import 'hours_tab.dart';
+import 'journeys_tab.dart';
 import 'pickers.dart';
 import 'services_tab.dart';
 import 'stays_tab.dart';
@@ -42,6 +43,7 @@ class ChauffeurApp extends StatelessWidget {
 
 enum PartnerTab {
   drive('Drive', Icons.directions_car_filled_outlined),
+  journeys('Journeys', Icons.auto_awesome_outlined),
   requests('Requests', Icons.inbox_outlined),
   stays('Stays', Icons.event_available_outlined),
   documents('Documents', Icons.badge_outlined),
@@ -55,11 +57,12 @@ enum PartnerTab {
   final IconData icon;
 }
 
-/// The tabs this person has: Drive and Hours once they are a chauffeur, Cars once approved to provide cars,
+/// The tabs this person has: Drive, Journeys and Hours once they are a chauffeur, Cars once approved to provide cars,
 /// Requests and Offers once approved for services, Stays and Places once approved as a host, Documents always (an applicant uploads them before the desk can
 /// approve).
 List<PartnerTab> tabsFor(PartnerStatus s) => [
       if (s.isChauffeur) PartnerTab.drive,
+      if (s.isChauffeur) PartnerTab.journeys,
       if (s.offersServices) PartnerTab.requests,
       if (s.hosts) PartnerTab.stays,
       PartnerTab.documents,
@@ -172,6 +175,7 @@ class _PartnerHomeState extends State<PartnerHome> {
               switch (t) {
                 PartnerTab.drive => DriveTab(
                     invitations: s.invitations, onPartnerChanged: _load, refreshEvery: widget.refreshEvery, now: widget.now),
+                PartnerTab.journeys => const JourneysTab(),
                 PartnerTab.documents => DocumentsTab(status: s, onChanged: _load, pickers: widget.pickers, now: widget.now),
                 PartnerTab.cars => CarsTab(status: s, onChanged: _load),
                 PartnerTab.requests => const RequestsTab(),

@@ -532,6 +532,62 @@ class FakeApi implements ConciergeApi {
   }
 
   @override
+  Future<List<JourneyCandidate>> journeyCandidates(String journeyId) async {
+    calls.add('journeyCandidates $journeyId');
+    _maybeThrow();
+    return JourneyCandidate.listFrom(journeyCandidateRows);
+  }
+
+  /// What `admin_journey_candidates` answers, and the gate that holds the desk's and the chauffeur's answers.
+  List<Map<String, Object?>> journeyCandidateRows = [];
+  Completer<void>? journeyGate;
+
+  @override
+  Future<bool> offerJourney(String journeyId, String chauffeurId) async {
+    calls.add('offerJourney $journeyId $chauffeurId');
+    await journeyGate?.future;
+    _maybeThrow();
+    final row = [for (final r in journeyCandidateRows) if (r['chauffeur_id'] == chauffeurId) r].firstOrNull;
+    if (row == null) throw const ApiException('That chauffeur cannot take this journey.');
+    if (row['pending'] == true) return true;
+    row['pending'] = true;
+    return false;
+  }
+
+  @override
+  Future<void> withdrawJourneyDriver(String driverId, String reason) async {
+    calls.add('withdrawJourneyDriver $driverId|$reason');
+    await journeyGate?.future;
+    _maybeThrow();
+    if (reason.trim().isEmpty) throw const ApiException('Say why, for the chauffeur.');
+  }
+
+  /// What `my_journey_offers` answers; answering changes the row's status like the database.
+  List<Map<String, Object?>> journeyOfferRows = [];
+
+  @override
+  Future<List<JourneyOffer>> myJourneyOffers() async {
+    calls.add('myJourneyOffers');
+    _maybeThrow();
+    return JourneyOffer.listFrom([
+      for (final r in journeyOfferRows) if (r['status'] != 'declined') r,
+    ]);
+  }
+
+  @override
+  Future<void> answerJourney(String offerId, bool accept, {String? reason}) async {
+    calls.add('answerJourney $offerId $accept${reason == null ? '' : '|$reason'}');
+    await journeyGate?.future;
+    _maybeThrow();
+    final row = [for (final r in journeyOfferRows) if (r['id'] == offerId) r].firstOrNull;
+    if (row == null) throw const ApiException('This journey offer was not found.');
+    final want = accept ? 'accepted' : 'declined';
+    if (row['status'] == want) return;
+    if (row['status'] != 'offered') throw const ApiException('This offer is no longer open.');
+    row['status'] = want;
+  }
+
+  @override
   Future<void> adminCompleteJourney(String journeyId) async {
     calls.add('adminCompleteJourney $journeyId');
     _maybeThrow();
@@ -2124,6 +2180,8 @@ Journey fakeJourney({
   String? acceptedQuoteId,
   String? closedNote,
   String? account,
+  List<Map<String, Object?>> chauffeurs = const [],
+  int vehicles = 2,
 }) => Journey.fromJson({
   'id': id,
   'occasion': 'wedding',
@@ -2133,14 +2191,37 @@ Journey fakeJourney({
   'starts_at': DateTime.now().toUtc().add(const Duration(days: 10)).toIso8601String(),
   'passengers': 8,
   'bags': 2,
-  'vehicles': 2,
+  'vehicles': vehicles,
   'notes': 'Two black SUVs for the bridal party.',
   'closed_note': closedNote,
   'accepted_quote_id': acceptedQuoteId,
   'business_account': account == null ? null : {'id': 'acct-1', 'name': account},
   'booked_by': 'Avery Lane',
   'quotes': quotes ?? [fakeJourneyQuote()],
+  'chauffeurs': chauffeurs,
 })!;
+
+/// A `my_journey_offers` row.
+Map<String, Object?> fakeJourneyOffer({String id = 'jd-1', String status = 'offered', List<String> crew = const [],
+        String? withdrawnReason, String? endsAt}) =>
+    {
+      'id': id,
+      'status': status,
+      'withdrawn_reason': withdrawnReason,
+      'occasion': 'wedding',
+      'category': 'black_suv',
+      'pickup': {'label': 'Yorkville Avenue', 'address': '100 Yorkville Ave, Toronto, ON', 'lat': 43.6708, 'lng': -79.3935},
+      'dropoff': {'label': 'Casa Loma', 'address': '1 Austin Terrace, Toronto, ON', 'lat': 43.678, 'lng': -79.4094},
+      'starts_at': '2026-12-16T20:00:00Z',
+      'ends_at': endsAt ?? '2026-12-17T02:00:00Z',
+      'passengers': 8,
+      'bags': 2,
+      'vehicles': 2,
+      'notes': 'Two black SUVs for the bridal party, ribbons please.',
+      'customer_first_name': 'Avery',
+      'car': {'make': 'GMC', 'model': 'Yukon', 'colour': 'Black', 'plate': 'JRNY01', 'seats': 6},
+      'crew': crew,
+    };
 
 /// A quote shaped like `quote_json`.
 Map<String, Object?> fakeJourneyQuote({

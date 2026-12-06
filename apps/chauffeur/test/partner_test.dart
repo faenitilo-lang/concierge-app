@@ -121,10 +121,10 @@ void main() {
   group('tabs', () {
     testWidgets('each kind of partner sees their own tabs', (t) async {
       for (final (s, want) in [
-        (const PartnerStatus(role: 'chauffeur', approvedKinds: {PartnerKind.chauffeur}), ['drive', 'documents', 'hours']),
+        (const PartnerStatus(role: 'chauffeur', approvedKinds: {PartnerKind.chauffeur}), ['drive', 'journeys', 'documents', 'hours']),
         (const PartnerStatus(role: 'provider', approvedKinds: {PartnerKind.vehicleOwner}), ['documents', 'cars']),
         (const PartnerStatus(role: 'chauffeur', approvedKinds: {PartnerKind.ownerDriver}),
-            ['drive', 'documents', 'cars', 'hours']),
+            ['drive', 'journeys', 'documents', 'cars', 'hours']),
       ]) {
         await start(t, FakeApi(userId: 'u')
           ..partner = s

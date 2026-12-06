@@ -116,6 +116,33 @@ class _JourneyScreenState extends State<JourneyScreen> {
     }
   }
 
+  /// The database shows the customer only the chauffeurs who accepted: a name and a car each.
+  List<Widget> _chauffeurs(Journey j) {
+    final drivers = [for (final d in j.chauffeurs) if (d.status == CrewStatus.accepted) d];
+    final waiting = j.vehicles - drivers.length;
+    return [
+      const SizedBox(height: 18),
+      Eyebrow(j.vehicles == 1 ? 'Your chauffeur' : 'Your chauffeurs'),
+      for (final d in drivers)
+        ListTile(
+          key: Key('j-driver-${d.id ?? d.name}'),
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.person_outline),
+          title: Text(d.name),
+          subtitle: d.car == null ? null : Text(d.car!),
+        ),
+      if (j.status == JourneyStatus.booked && waiting > 0)
+        Text(
+          drivers.isEmpty
+              ? 'The desk is choosing your ${j.vehicles == 1 ? 'chauffeur' : 'chauffeurs'}. '
+                    'Names and cars appear here once they accept.'
+              : 'The desk is choosing the chauffeur for ${waiting == 1 ? 'the other car' : 'the other $waiting cars'}.',
+          key: const Key('j-drivers-waiting'),
+          style: const TextStyle(color: Palette.muted),
+        ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final j = _journey;
@@ -183,6 +210,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
               const Eyebrow('Your booking'),
               _QuoteCard(quote: accepted),
             ],
+            if (j.status == JourneyStatus.booked || j.status == JourneyStatus.completed) ..._chauffeurs(j),
             if (open.isNotEmpty && j.status == JourneyStatus.quoted) ...[
               const SizedBox(height: 18),
               Eyebrow(open.length == 1 ? 'Quote' : 'Quotes'),

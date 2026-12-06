@@ -406,6 +406,28 @@ class SupabaseConciergeApi implements ConciergeApi {
       _call('complete the journey', () => client.rpc('admin_complete_journey', params: {'p_request': journeyId}));
 
   @override
+  Future<List<JourneyCandidate>> journeyCandidates(String journeyId) => _call('load who can drive it',
+      () async => JourneyCandidate.listFrom(await client.rpc('admin_journey_candidates', params: {'p_journey': journeyId})));
+
+  @override
+  Future<bool> offerJourney(String journeyId, String chauffeurId) => _call('give the journey', () async {
+        final r = await client.rpc('admin_offer_journey', params: {'p_journey': journeyId, 'p_chauffeur': chauffeurId});
+        return r is Map && r['already'] == true;
+      });
+
+  @override
+  Future<void> withdrawJourneyDriver(String driverId, String reason) => _call('take the journey back',
+      () => client.rpc('admin_withdraw_journey_driver', params: {'p_id': driverId, 'p_reason': reason}));
+
+  @override
+  Future<List<JourneyOffer>> myJourneyOffers() =>
+      _call('load your journeys', () async => JourneyOffer.listFrom(await client.rpc('my_journey_offers')));
+
+  @override
+  Future<void> answerJourney(String offerId, bool accept, {String? reason}) => _call('answer',
+      () => client.rpc('answer_journey', params: {'p_id': offerId, 'p_accept': accept, 'p_reason': reason}));
+
+  @override
   Future<List<DeskAccount>> adminBusinessAccounts() =>
       _call('load the accounts', () async => DeskAccount.listFrom(await client.rpc('admin_business_accounts')));
 

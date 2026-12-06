@@ -1,8 +1,10 @@
+import 'addons.dart';
 import 'booking_check.dart';
 import 'category.dart';
 import 'money.dart';
 import 'quote.dart';
 import 'rides.dart';
+import 'toronto_time.dart';
 
 /// Bespoke journeys and business accounts, read from the database's answers. Tolerant like the other readers: a
 /// row that cannot be trusted is dropped.
@@ -140,6 +142,7 @@ class Journey {
     this.accountName,
     this.bookedBy,
     this.customerEmail,
+    this.chauffeurs = const [],
   });
   final String id;
   final Occasion occasion;
@@ -154,6 +157,12 @@ class Journey {
   final String? closedNote, acceptedQuoteId, accountName, bookedBy, customerEmail;
   final Minor? cancellationCharged;
   final List<JourneyQuote> quotes;
+
+  /// Who is driving: every offer and answer for the desk; only those who accepted for the customer.
+  final List<JourneyDriver> chauffeurs;
+
+  /// Cars still without a chauffeur (offered or accepted counts as taken).
+  int get carsOpen => vehicles - chauffeurs.where((d) => d.status.taken).length;
 
   JourneyQuote? get accepted => [
     for (final q in quotes)
@@ -205,6 +214,7 @@ class Journey {
       bookedBy: _str(j['booked_by']),
       customerEmail: _str(j['customer_email']),
       quotes: _list(j['quotes'], JourneyQuote.fromJson),
+      chauffeurs: _list(j['chauffeurs'], JourneyDriver.fromJson),
     );
   }
 
@@ -599,3 +609,161 @@ Map<String, Object?> deskQuoteJson({
   'free_cancel_hours': freeCancelHours,
   if (note.trim().isNotEmpty) 'note': note.trim(),
 };
+
+/// "Black GMC Yukon · ABCD123" from the database's car object, or null.
+String? carText(Object? v) {
+  if (v is! Map) return null;
+  final t = [
+    [_str(v['colour']), _str(v['make']), _str(v['model'])].whereType<String>().join(' '),
+    ?_str(v['plate']),
+  ].where((x) => x.isNotEmpty).join(' · ');
+  return t.isEmpty ? null : t;
+}
+
+/// Where a chauffeur stands on a journey.
+enum CrewStatus {
+  offered('offered', 'Asked, no answer yet'),
+  accepted('accepted', 'Accepted'),
+  declined('declined', 'Declined'),
+  withdrawn('withdrawn', 'Taken back');
+
+  const CrewStatus(this.db, this.label);
+  final String db, label;
+
+  /// Holds one of the journey's cars.
+  bool get taken => this == offered || this == accepted;
+  static CrewStatus? fromDb(Object? v) => values.where((x) => x.db == v).firstOrNull;
+}
+
+/// A chauffeur on a journey (`chauffeurs` in a journey's answer). The id is only given to the desk.
+class JourneyDriver {
+  const JourneyDriver({required this.name, required this.status, this.id, this.car, this.declineReason});
+  final String? id;
+  final String name;
+  final CrewStatus status;
+  final String? car, declineReason;
+
+  static JourneyDriver? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final name = _str(j['name']), st = CrewStatus.fromDb(j['status']);
+    if (name == null || st == null) return null;
+    return JourneyDriver(id: _str(j['id']), name: name, status: st, car: carText(j['car']),
+        declineReason: _str(j['decline_reason']));
+  }
+}
+
+/// A chauffeur the desk may give a journey to (`admin_journey_candidates`), by name.
+class JourneyCandidate {
+  const JourneyCandidate({required this.chauffeurId, required this.name, required this.car, required this.available,
+      required this.pending, required this.declined});
+  final String chauffeurId, name, car;
+
+  /// Said they work at the journey's start; has it now; declined it earlier.
+  final bool available, pending, declined;
+
+  String get facts => [
+        car,
+        if (available) 'works then',
+        if (pending) 'has it now',
+        if (declined) 'declined earlier',
+      ].join(' · ');
+
+  static JourneyCandidate? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final id = _str(j['chauffeur_id']), name = _str(j['display_name']), car = carText(j['vehicle']);
+    if (id == null || name == null || car == null) return null;
+    return JourneyCandidate(chauffeurId: id, name: name, car: car, available: j['available'] == true,
+        pending: j['pending'] == true, declined: j['declined'] == true);
+  }
+
+  static List<JourneyCandidate> listFrom(Object? rows) => _list(rows, fromJson);
+}
+
+/// A journey as the chauffeur asked to drive it sees it (`my_journey_offers`).
+class JourneyOffer {
+  const JourneyOffer({
+    required this.id,
+    required this.status,
+    required this.occasion,
+    required this.pickup,
+    required this.startsAt,
+    required this.passengers,
+    required this.bags,
+    required this.vehicles,
+    required this.notes,
+    this.category,
+    this.dropoff,
+    this.endsAt,
+    this.customerFirstName,
+    this.car,
+    this.crew = const [],
+    this.withdrawnReason,
+  });
+  final String id;
+  final CrewStatus status;
+  final Occasion occasion;
+  final Category? category;
+  final Place pickup;
+  final Place? dropoff;
+  final DateTime startsAt;
+  final DateTime? endsAt;
+  final int passengers, bags, vehicles;
+  final String notes;
+  final String? customerFirstName, car, withdrawnReason;
+
+  /// The other chauffeurs who accepted.
+  final List<String> crew;
+
+  String get title =>
+      dropoff == null ? '${occasion.label} · from ${pickup.label}' : '${pickup.label} → ${dropoff!.label}';
+
+  /// When it runs; a journey with no end given is kept free for four hours.
+  String get when => endsAt == null
+      ? '${TorontoTime.format(startsAt)} · no end time given (four hours are kept free)'
+      : windowText(startsAt, endsAt!);
+
+  /// Who and what: "8 passengers · 2 bags · Black SUV · 2 cars".
+  String get party => [
+        '$passengers passenger${passengers == 1 ? '' : 's'}',
+        '$bags bag${bags == 1 ? '' : 's'}',
+        ?category?.label,
+        if (vehicles > 1) '$vehicles cars',
+      ].join(' · ');
+
+  static JourneyOffer? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final id = _str(j['id']),
+        st = CrewStatus.fromDb(j['status']),
+        occ = Occasion.fromDb(j['occasion']),
+        pickup = placeFromJson(j['pickup']),
+        starts = _time(j['starts_at']),
+        pax = _int(j['passengers']),
+        bags = _int(j['bags']),
+        cars = _int(j['vehicles']),
+        notes = _str(j['notes']);
+    if (id == null || st == null || occ == null || pickup == null || starts == null || pax == null || bags == null ||
+        cars == null || notes == null) {
+      return null;
+    }
+    return JourneyOffer(
+      id: id,
+      status: st,
+      occasion: occ,
+      category: Category.fromDb(j['category'] as String?),
+      pickup: pickup,
+      dropoff: placeFromJson(j['dropoff']),
+      startsAt: starts,
+      endsAt: _time(j['ends_at']),
+      passengers: pax,
+      bags: bags,
+      vehicles: cars,
+      notes: notes,
+      customerFirstName: _str(j['customer_first_name']),
+      car: carText(j['car']),
+      crew: [for (final x in (j['crew'] is List ? j['crew'] as List : const [])) ?_str(x)],
+      withdrawnReason: _str(j['withdrawn_reason']),
+    );
+  }
+
+  static List<JourneyOffer> listFrom(Object? rows) => _list(rows, fromJson);
+}

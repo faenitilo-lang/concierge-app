@@ -10,7 +10,7 @@ apps/customer             Flutter: the customer app (iPhone, Android): rides, jo
 apps/chauffeur            Flutter: CONCIERGE Partner (chauffeurs, owner-drivers, car owners, fleets, service partners,
                           hosts of villas, residences and yachts)
 apps/admin                Flutter web: the desk (rides, chauffeurs, cars, rates, partner applications and documents,
-                          bespoke journey quotes, business accounts and invoices, wallets, add-ons, travel,
+                          bespoke journey quotes and chauffeurs, business accounts and invoices, wallets, add-ons, travel,
                           chat, BottlesUp events, health, closing an account for someone)
 supabase/migrations       the database: tables, row level security, and every function the apps call
 supabase/functions        edge functions: concierge-chat (the AI concierge, Claude API), delete-account
@@ -91,7 +91,10 @@ Supabase the migrations rely on from `tool/supabase_shim.sql`, applies every mig
 - **Where the chauffeur is** is picked from sample places until maps are connected (phase 1+). Only the latest
   position is kept, and it is removed once the chauffeur is offline and not on a ride.
 - **Bespoke journeys**: accepting a quote books it at that price and charges nothing (payment is phase 1+). The desk
-  arranges the chauffeurs for a journey itself; journeys are not offered in the Partner app yet.
+  gives each car of a booked journey to a chauffeur it chooses (Journeys > Choose a chauffeur: only those approved,
+  with a car of the class, documents in order and free then); the chauffeur accepts or declines in the Partner app's
+  Journeys tab, and the customer sees the name and car of each chauffeur who accepted. A chauffeur holding a journey
+  is not offered rides that clash with it, and cannot close their account until the desk gives it to someone else.
 - **The desk can offer a ride to a chauffeur it chooses** (Rides > Choose a chauffeur), among those the database
   says may take it (approved, a car of the class with room, documents valid, free at that time; for a ride now,
   online). An offer waiting with someone else is withdrawn; if the chosen chauffeur declines or does not answer, the

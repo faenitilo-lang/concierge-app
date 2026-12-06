@@ -261,6 +261,59 @@ void main() {
     });
   });
 
+  group('who drives a booked journey', () {
+    Map<String, Object?> car(String plate) => {'make': 'GMC', 'model': 'Yukon', 'colour': 'Black', 'plate': plate};
+    Journey booked(List<Map<String, Object?>> crew, {JourneyStatus status = JourneyStatus.booked, int vehicles = 2}) =>
+        fakeJourney(
+          status: status,
+          quotes: [fakeJourneyQuote(status: 'accepted')],
+          acceptedQuoteId: 'q1',
+          chauffeurs: crew,
+          vehicles: vehicles,
+        );
+    // The whole page at once: a list builds only what is on screen.
+    Future<void> show(WidgetTester t, Journey j) async {
+      await pumpScreen(t, FakeApi(userId: 'c')..journeys.add(j), const JourneyScreen(journeyId: 'j1'));
+      t.view.physicalSize = const Size(1170, 6000);
+      await t.pumpAndSettle();
+    }
+    String text(WidgetTester t, String key) => (t.widget(find.byKey(Key(key))) as Text).data!;
+
+    testWidgets('nobody yet: the desk is choosing', (t) async {
+      await show(t, booked([]));
+      expect(find.text('YOUR CHAUFFEURS'), findsOneWidget);
+      expect(text(t, 'j-drivers-waiting'), 'The desk is choosing your chauffeurs. Names and cars appear here once they accept.');
+    });
+
+    testWidgets('one of two accepted: name and car, and the other car still being arranged', (t) async {
+      await show(t, booked([{'name': 'Sam', 'status': 'accepted', 'car': car('JRNY01')}]));
+      expect(find.text('Sam'), findsOneWidget);
+      expect(find.text('Black GMC Yukon · JRNY01'), findsOneWidget);
+      expect(text(t, 'j-drivers-waiting'), 'The desk is choosing the chauffeur for the other car.');
+      await show(t, booked([{'name': 'Sam', 'status': 'accepted', 'car': car('JRNY01')}], vehicles: 3));
+      expect(text(t, 'j-drivers-waiting'), 'The desk is choosing the chauffeur for the other 2 cars.');
+    });
+
+    testWidgets('every car given; only accepted chauffeurs are shown even if more arrive', (t) async {
+      await show(t, booked([
+            {'name': 'Sam', 'status': 'accepted', 'car': car('JRNY01')},
+            {'name': 'Robin', 'status': 'accepted', 'car': car('JRNY02')},
+            {'name': 'Lee', 'status': 'offered', 'car': car('JRNY03')},
+          ]));
+      expect(find.text('Robin'), findsOneWidget);
+      expect(find.text('Lee'), findsNothing);
+      expect(find.byKey(const Key('j-drivers-waiting')), findsNothing);
+    });
+
+    testWidgets('completed: who drove it, nothing more being arranged; a quote has no section', (t) async {
+      await show(t, booked([{'name': 'Sam', 'status': 'accepted'}], status: JourneyStatus.completed));
+      expect(find.text('Sam'), findsOneWidget);
+      expect(find.byKey(const Key('j-drivers-waiting')), findsNothing);
+      await show(t, fakeJourney());
+      expect(find.text('YOUR CHAUFFEURS'), findsNothing);
+    });
+  });
+
   group('trips', () {
     testWidgets('journeys are listed above rides', (t) async {
       final api = FakeApi(userId: 'c')..journeys.add(fakeJourney());

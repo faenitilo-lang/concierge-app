@@ -2,6 +2,7 @@ import 'package:concierge_client/concierge_client.dart';
 import 'package:flutter/material.dart';
 
 import 'app.dart';
+import 'choose_journey_chauffeur.dart';
 import 'partners_page.dart';
 
 /// HST as the database adds it today. The form only previews it: the database adds the real tax line when the quote
@@ -89,6 +90,96 @@ class JourneyCard extends StatelessWidget {
       await ApiScope.of(context).adminCloseJourney(journey.id, note);
       await reload();
     }, done: 'Closed. The customer sees why.');
+  }
+
+  Future<void> _choose(BuildContext context) async {
+    final m = ScaffoldMessenger.of(context);
+    final done = await Navigator.of(
+      context,
+    ).push<String>(MaterialPageRoute(builder: (_) => ChooseJourneyChauffeurScreen(journey: journey)));
+    if (done == null) return;
+    await reload();
+    m
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(done, key: const Key('journey-offered'))));
+  }
+
+  Future<void> _takeBack(BuildContext context, JourneyDriver d) async {
+    final note = await askWhy(
+      context,
+      'Take the journey back from ${d.name}',
+      'Take back',
+      label: 'Why (the chauffeur sees this)',
+    );
+    if (note == null || !context.mounted) return;
+    if (note.trim().isEmpty) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Say why, for the chauffeur.', key: Key('action-error'))));
+      return;
+    }
+    await runAction(context, () async {
+      await ApiScope.of(context).withdrawJourneyDriver(d.id!, note.trim());
+      await reload();
+    }, done: 'Taken back. ${d.name} is told why.');
+  }
+
+  /// Who drives it: every chauffeur asked, with where each stands; the desk gives cars out until each has one.
+  List<Widget> _crew(BuildContext context, bool started) {
+    final j = journey;
+    final open = j.status == JourneyStatus.booked && !started;
+    return [
+      const Divider(height: 24),
+      Text(
+        'Chauffeurs · ${j.vehicles - j.carsOpen} of ${j.vehicles} ${j.vehicles == 1 ? 'car' : 'cars'} given',
+        key: Key('crew-count-${j.id}'),
+        style: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+      if (j.chauffeurs.isEmpty)
+        const Padding(
+          padding: EdgeInsets.only(top: 4),
+          child: Text('Nobody asked yet.', style: TextStyle(color: Palette.muted)),
+        ),
+      for (final d in j.chauffeurs)
+        Padding(
+          key: Key('crew-${d.id}'),
+          padding: const EdgeInsets.only(top: 6),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  [
+                    d.name,
+                    if (d.car != null) d.car!,
+                    d.status.label + (d.declineReason == null ? '' : ': ${d.declineReason}'),
+                  ].join(' · '),
+                  key: Key('crew-text-${d.id}'),
+                ),
+              ),
+              if (open && d.status.taken && d.id != null)
+                TextButton(
+                  key: Key('take-back-${d.id}'),
+                  onPressed: () => _takeBack(context, d),
+                  child: const Text('Take back'),
+                ),
+            ],
+          ),
+        ),
+      if (open) ...[
+        const SizedBox(height: 8),
+        if (j.carsOpen > 0)
+          OutlinedButton(
+            key: Key('choose-crew-${j.id}'),
+            onPressed: () => _choose(context),
+            child: const Text('Choose a chauffeur'),
+          )
+        else
+          const Text(
+            'Every car has a chauffeur. Take one back to give it to someone else.',
+            style: TextStyle(color: Palette.muted),
+          ),
+      ],
+    ];
   }
 
   @override
@@ -185,6 +276,7 @@ class JourneyCard extends StatelessWidget {
                   ),
                 ),
             ],
+            if (j.status == JourneyStatus.booked || j.chauffeurs.isNotEmpty) ..._crew(context, started),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,

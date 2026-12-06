@@ -173,6 +173,21 @@ abstract class ConciergeApi {
   Future<void> adminWithdrawQuote(String quoteId);
   Future<void> adminCloseJourney(String journeyId, String note);
   Future<void> adminCompleteJourney(String journeyId);
+
+  /// Who the desk may give a booked journey to.
+  Future<List<JourneyCandidate>> journeyCandidates(String journeyId);
+
+  /// Gives the journey to a chauffeur; true when they already had it.
+  Future<bool> offerJourney(String journeyId, String chauffeurId);
+
+  /// Takes a journey back from a chauffeur, with a reason they see.
+  Future<void> withdrawJourneyDriver(String driverId, String reason);
+
+  /// The signed-in chauffeur's journeys: to answer, accepted, or taken back lately.
+  Future<List<JourneyOffer>> myJourneyOffers();
+
+  /// The chauffeur accepts or declines (a reason is optional).
+  Future<void> answerJourney(String offerId, bool accept, {String? reason});
   Future<List<DeskAccount>> adminBusinessAccounts();
 
   /// status: active, rejected or suspended.
