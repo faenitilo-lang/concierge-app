@@ -27,6 +27,8 @@ Last updated: [date].
 - **A note for your chauffeur** you add to a ride (a flight number, the name for the sign, a child seat), to carry out
   the ride. The chauffeur offered the ride, the one driving it and our desk read it; you can change or remove it until
   the ride starts, and closing your account clears it. Please do not put anything in it the chauffeur should not see.
+- **Notices** in the app saying what happened to your rides and reports (your chauffeur is on the way, a ride was
+  cancelled, an answer about something you left), to tell you. Kept 90 days; closing your account removes them.
 - **Places you save** (Home, Work and others), to offer them first when you book. Only you see them; closing your
   account removes them. The places of your recent rides are offered too, from your rides.
 - **Something you left in a car**: what you describe, and the chauffeur's and our answers, to find it and give it

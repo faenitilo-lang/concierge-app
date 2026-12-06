@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
 import 'journey_request_screen.dart';
+import 'notices_open.dart';
 import 'place_picker.dart';
 import 'ride_screen.dart';
 
@@ -202,7 +203,7 @@ class _BookScreenState extends State<BookScreen> {
     final c = d.category;
     final minH = minHoursByCategory[c]!;
     return Scaffold(
-      appBar: AppBar(title: const Wordmark(size: 18)),
+      appBar: AppBar(title: const Wordmark(size: 18), actions: const [CustomerBell()]),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 32), children: [
         Text('Where to?', style: Theme.of(context).textTheme.headlineMedium),
         if (widget.initial != null) ...[

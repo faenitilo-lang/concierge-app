@@ -38,6 +38,8 @@ const dataCollected = <(String, String)>[
       "only their average once they have five, and a closed account's comments are removed"),
   ('A note for your chauffeur on a ride (a flight number, the name for the sign)', 'to carry out the ride; the '
       'chauffeur offered it, the one driving it and the desk read it, and closing your account clears it'),
+  ('Notices we show you in the app (what happened to your rides and reports)', 'to tell you; kept 90 days, '
+      'removed when you close your account'),
   ('Places you save (a name and the place)', 'to offer them first when you book; only you see them, and closing '
       'your account removes them'),
   ("What you say you left in a car, and the chauffeur's and desk's answers", 'to find it and give it back; the '

@@ -2,6 +2,7 @@ import 'package:concierge_client/concierge_client.dart';
 import 'package:flutter/material.dart';
 
 import 'journey_screen.dart';
+import 'notices_open.dart';
 import 'ride_screen.dart';
 
 /// Every ride of this customer: what is coming up, then what is past.
@@ -65,7 +66,7 @@ class TripsScreenState extends State<TripsScreen> {
       ..sort((a, b) => a.pickupAt.compareTo(b.pickupAt));
     final past = [for (final r in rides ?? const <RideSummary>[]) if (r.status.isFinal) r];
     return Scaffold(
-      appBar: AppBar(title: const Text('Trips')),
+      appBar: AppBar(title: const Text('Trips'), actions: const [CustomerBell()]),
       body: rides == null
           ? (_error != null ? ErrorPanel(_error!, onRetry: reload) : const Center(child: CircularProgressIndicator()))
           : RefreshIndicator(

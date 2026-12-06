@@ -450,6 +450,16 @@ class SupabaseConciergeApi implements ConciergeApi {
       });
 
   @override
+  Future<MyNotices> myNotices() =>
+      _call('load your notices', () async => MyNotices.fromJson(await client.rpc('my_notices')));
+
+  @override
+  Future<int> readNotices(int upTo) => _call('mark your notices read', () async {
+        final r = await client.rpc('read_notices', params: {'p_up_to': upTo});
+        return r is Map && r['marked'] is int ? r['marked'] as int : 0;
+      });
+
+  @override
   Future<MyPlaces> myPlaces() =>
       _call('load your places', () async => MyPlaces.fromJson(await client.rpc('my_places')));
 

@@ -8,6 +8,7 @@ import 'drive_tab.dart';
 import 'hours_tab.dart';
 import 'journeys_tab.dart';
 import 'lost_screen.dart';
+import 'notices_open.dart';
 import 'pickers.dart';
 import 'ratings_screen.dart';
 import 'services_tab.dart';
@@ -171,6 +172,7 @@ class _PartnerHomeState extends State<PartnerHome> {
           if (canApplyMore && PartnerKind.values.any((k) => !s.approvedKinds.contains(k)))
             IconButton(key: const Key('apply-more'), tooltip: 'Apply to do more', onPressed: _openApply,
                 icon: const Icon(Icons.add_business_outlined)),
+          NoticesBell(open: openPartnerNotice, refreshEvery: widget.refreshEvery),
           signOut,
         ],
       ),

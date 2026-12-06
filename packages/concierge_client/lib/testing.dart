@@ -663,6 +663,42 @@ class FakeApi implements ConciergeApi {
     return false;
   }
 
+  /// Notices, newest first, as the database keeps them for the signed-in person; [readError] makes marking them read
+  /// fail once.
+  List<Notice> notices = [];
+  ApiException? readError;
+
+  @override
+  Future<MyNotices> myNotices() async {
+    calls.add('myNotices');
+    _maybeThrow();
+    final shown = (List.of(notices)..sort((a, b) => b.id.compareTo(a.id))).take(50).toList();
+    return MyNotices(notices.where((n) => !n.read).length, shown);
+  }
+
+  @override
+  Future<int> readNotices(int upTo) async {
+    calls.add('readNotices $upTo');
+    final e = readError;
+    if (e != null) {
+      readError = null;
+      throw e;
+    }
+    var marked = 0;
+    notices = [
+      for (final n in notices)
+        if (!n.read && n.id <= upTo)
+          (() {
+            marked++;
+            return Notice(id: n.id, kind: n.kind, title: n.title, body: n.body, at: n.at, rideId: n.rideId,
+                lostId: n.lostId, read: true);
+          })()
+        else
+          n,
+    ];
+    return marked;
+  }
+
   /// Saved places as the database keeps them (kept in order by name), the recent ones, and a gate that holds a
   /// save or a removal until completed.
   List<SavedPlace> savedPlaces = [];
@@ -2350,6 +2386,12 @@ RideSummary fakeRide({String id = 'ride-1', RideStatus status = RideStatus.accep
       'total_minor': total,
       'cancellation_charged_minor': cancellationCharged,
     })!;
+
+/// A notice as `my_notices` answers it.
+Notice fakeNotice(int id, {NoticeKind kind = NoticeKind.ride, String title = 'Sam is confirmed',
+        String body = 'Yorkville Avenue → Union Station', String? rideId = 'ride-1', String? lostId, bool read = false}) =>
+    Notice(id: id, kind: kind, title: title, body: body, at: DateTime.utc(2026, 12, 6, 20).add(Duration(minutes: id)),
+        rideId: rideId, lostId: lostId, read: read);
 
 /// A lost property report as the desk sees it (each side's screen reads only its own fields).
 LostItem fakeLost({String id = 'lost-1', String rideId = 'ride-1', String description = 'A black umbrella',

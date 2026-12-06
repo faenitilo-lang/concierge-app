@@ -205,6 +205,12 @@ abstract class ConciergeApi {
   /// already so.
   Future<bool> setRideNote(String rideId, String? note);
 
+  // Notices: what happened to the signed-in person's rides and reports.
+  Future<MyNotices> myNotices();
+
+  /// Marks them read up to the newest one shown; how many were marked.
+  Future<int> readNotices(int upTo);
+
   // Saved places. Saving the same name again moves that place; true when nothing changed.
   Future<MyPlaces> myPlaces();
   Future<bool> savePlace(String name, Place place);
