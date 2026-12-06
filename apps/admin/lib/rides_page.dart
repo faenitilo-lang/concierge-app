@@ -2,8 +2,10 @@ import 'package:concierge_client/concierge_client.dart';
 import 'package:flutter/material.dart';
 
 import 'app.dart';
+import 'choose_chauffeur.dart';
 
-/// Every ride, newest first, with what the desk can do: send one out again, or cancel it.
+/// Every ride, newest first, with what the desk can do: send one out again, offer it to a chauffeur it chooses, or
+/// cancel it.
 class RidesPage extends StatefulWidget {
   const RidesPage({super.key});
   @override
@@ -59,6 +61,13 @@ class _RidesPageState extends State<RidesPage> {
                             if (s == RideStatus.noDriver) throw const ApiException('Nobody new is free for this ride.');
                           }, done: 'Sent out again.'),
                         ),
+                      if (r.status == RideStatus.searching || r.status == RideStatus.noDriver || r.status == RideStatus.offered)
+                        IconButton(
+                          key: Key('choose-${r.id}'),
+                          tooltip: 'Choose a chauffeur',
+                          icon: const Icon(Icons.person_search_outlined),
+                          onPressed: () => _choose(context, r, reload),
+                        ),
                       if (r.status.customerCanCancel)
                         IconButton(
                           key: Key('cancel-${r.id}'),
@@ -73,6 +82,17 @@ class _RidesPageState extends State<RidesPage> {
           );
         },
       );
+
+  Future<void> _choose(BuildContext context, RideSummary r, Future<void> Function() reload) async {
+    final m = ScaffoldMessenger.of(context);
+    final done = await Navigator.of(context)
+        .push<String>(MaterialPageRoute(builder: (_) => ChooseChauffeurScreen(ride: r)));
+    if (done == null) return;
+    await reload();
+    m
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(done, key: const Key('offered'))));
+  }
 
   Future<void> _cancel(BuildContext context, RideSummary r, Future<void> Function() reload) async {
     final api = ApiScope.of(context);

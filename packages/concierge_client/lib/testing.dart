@@ -240,6 +240,38 @@ class FakeApi implements ConciergeApi {
     return RideStatus.offered;
   }
 
+  /// What `admin_ride_candidates` answers, by ride.
+  final candidateRows = <String, List<Map<String, Object?>>>{};
+
+  @override
+  Future<List<RideCandidate>> rideCandidates(String rideId) async {
+    calls.add('rideCandidates $rideId');
+    _maybeThrow();
+    final rows = candidateRows[rideId];
+    if (rows == null) throw const ApiException('This ride already has a chauffeur or is over.');
+    return RideCandidate.listFrom(rows);
+  }
+
+  /// While set, [offerRide] waits for it (to test a second tap while the first is on its way).
+  Completer<void>? offerGate;
+
+  /// Like the database: the offer moves to the chosen chauffeur; asking again for the same one is "already".
+  @override
+  Future<bool> offerRide(String rideId, String chauffeurId) async {
+    calls.add('offerRide $rideId $chauffeurId');
+    await offerGate?.future;
+    _maybeThrow();
+    final rows = candidateRows[rideId];
+    if (rows == null) throw const ApiException('This ride already has a chauffeur or is over.');
+    final chosen = rows.where((r) => r['chauffeur_id'] == chauffeurId).firstOrNull;
+    if (chosen == null) throw const ApiException('That chauffeur cannot take this ride now.');
+    if (chosen['pending'] == true) return true;
+    for (final r in rows) {
+      r['pending'] = r == chosen;
+    }
+    return false;
+  }
+
   // Partners. [partner] is what partner_status answers; calls change it the way the database would where a screen
   // shows the difference.
   PartnerStatus partner = const PartnerStatus(role: 'customer');

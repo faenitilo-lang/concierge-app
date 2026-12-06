@@ -234,3 +234,49 @@ class Rate {
     return Rate(c, f, j['active'] as bool);
   }
 }
+
+/// A chauffeur the desk may offer a ride to (the database's `admin_ride_candidates`), nearest first.
+class RideCandidate {
+  const RideCandidate({required this.chauffeurId, required this.name, required this.online, required this.available,
+      required this.km, required this.car, required this.pending, required this.declined});
+  final String chauffeurId, name;
+  final bool online;
+
+  /// Said they work at the time of a reservation.
+  final bool available;
+
+  /// Distance to the pickup; null when the chauffeur's position is not known.
+  final double? km;
+
+  /// "Black GMC Yukon · ABCD123".
+  final String car;
+
+  /// The offer is with them now; they declined it earlier.
+  final bool pending, declined;
+
+  /// What the desk reads under the name.
+  String get facts => [
+        online ? 'Online' : 'Offline',
+        if (available) 'works then',
+        km == null ? 'position not known' : '${km!.toStringAsFixed(1)} km away',
+        if (pending) 'has the offer now',
+        if (declined) 'declined earlier',
+      ].join(' · ');
+
+  static RideCandidate? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final id = _str(j['chauffeur_id']), name = _str(j['display_name']), v = j['vehicle'];
+    if (id == null || name == null || v is! Map) return null;
+    final km = j['km'];
+    if (km != null && km is! num) return null;
+    final car = [
+      [_str(v['colour']), _str(v['make']), _str(v['model'])].whereType<String>().join(' '),
+      ?_str(v['plate']),
+    ].where((x) => x.isNotEmpty).join(' · ');
+    return RideCandidate(chauffeurId: id, name: name, online: j['online'] == true, available: j['available'] == true,
+        km: (km as num?)?.toDouble(), car: car, pending: j['pending'] == true, declined: j['declined'] == true);
+  }
+
+  static List<RideCandidate> listFrom(Object? rows) =>
+      [for (final x in (rows is List ? rows : const [])) ?fromJson(x)];
+}

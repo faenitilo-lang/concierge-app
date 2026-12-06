@@ -13,9 +13,8 @@ Last updated: [date].
 - **Your name and email address**, to sign you in and so your chauffeur, partner or our desk can address you.
   Partners also give us a **phone number** so the desk can reach them.
 - **Pickup and drop-off places and times**, to price, book and carry out your rides and bookings.
-- **A chauffeur's position while online**, to offer nearby rides. We keep the latest position only, not a history,
-  [Today the latest position stays after the chauffeur goes offline, until they next go online; decide whether
-  `set_online` should clear it when going offline before GPS is added, and change this sentence to match.]
+- **A chauffeur's position while online**, to offer nearby rides and to show a customer where their chauffeur is.
+  We keep the latest position only, not a history, and remove it once the chauffeur is offline and not on a ride.
 - **Your bookings, prices, invoices and the payments recorded**, to provide the service and keep the records the
   law requires.
 - **Documents a partner uploads** (licences, insurance, background checks, certificates), to check that a partner may

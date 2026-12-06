@@ -84,9 +84,14 @@ Supabase the migrations rely on from `tool/supabase_shim.sql`, applies every mig
 - **Rates** are the prototype's sample rates; change them in the admin app.
 - **Partner documents** are checked by a person at the desk. Nothing verifies a licence with the issuer, and the list of
   required documents is a starting point to confirm against Toronto's vehicle-for-hire rules before launch.
-- **Where the chauffeur is** is picked from sample places until maps are connected (phase 1+).
+- **Where the chauffeur is** is picked from sample places until maps are connected (phase 1+). Only the latest
+  position is kept, and it is removed once the chauffeur is offline and not on a ride.
 - **Bespoke journeys**: accepting a quote books it at that price and charges nothing (payment is phase 1+). The desk
   arranges the chauffeurs for a journey itself; journeys are not offered in the Partner app yet.
+- **The desk can offer a ride to a chauffeur it chooses** (Rides > Choose a chauffeur), among those the database
+  says may take it (approved, a car of the class with room, documents valid, free at that time; for a ride now,
+  online). An offer waiting with someone else is withdrawn; if the chosen chauffeur declines or does not answer, the
+  ride goes back to the usual order.
 - **Invoices** are records in the app (number, lines, HST, due date, paid reference). Nothing is emailed or collected:
   send them and record the payment at the desk. Cancellation fees are invoiced without HST; confirm that with an
   accountant before the first real invoice.

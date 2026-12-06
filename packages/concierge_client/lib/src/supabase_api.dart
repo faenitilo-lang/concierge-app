@@ -226,6 +226,16 @@ class SupabaseConciergeApi implements ConciergeApi {
         return r is Map ? RideStatus.fromDb(r['status'] as String?) : null;
       });
 
+  @override
+  Future<List<RideCandidate>> rideCandidates(String rideId) => _call('load the chauffeurs',
+      () async => RideCandidate.listFrom(await client.rpc('admin_ride_candidates', params: {'p_ride': rideId})));
+
+  @override
+  Future<bool> offerRide(String rideId, String chauffeurId) => _call('offer the ride', () async {
+        final r = await client.rpc('admin_offer_ride', params: {'p_ride': rideId, 'p_chauffeur': chauffeurId});
+        return r is Map && r['already'] == true;
+      });
+
   // Partners.
   @override
   Future<PartnerStatus> partnerStatus() => _call('load your account', () async {

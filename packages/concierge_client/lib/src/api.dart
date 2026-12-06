@@ -81,6 +81,12 @@ abstract class ConciergeApi {
   Future<void> approveVehicle(String vehicleId, bool approved);
   Future<RideStatus?> dispatch(String rideId);
 
+  /// Who the desk may offer this ride to, nearest first.
+  Future<List<RideCandidate>> rideCandidates(String rideId);
+
+  /// Offers the ride to one chauffeur. Returns whether they already had the offer.
+  Future<bool> offerRide(String rideId, String chauffeurId);
+
   // Partners (apply, documents, cars, pairing, hours).
   Future<PartnerStatus> partnerStatus();
   Future<void> apply(PartnerKind kind, String displayName, String phone, String? companyName);

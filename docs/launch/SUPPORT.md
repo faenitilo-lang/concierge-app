@@ -16,8 +16,9 @@ How the CONCIERGE desk helps people, with the tools that exist today. Adjust the
 
 1. Open **Health**. A scheduled job above zero comes first ([MONITORING.md](MONITORING.md)).
 2. **Rides without a chauffeur** after their pickup time: call the customer. In Rides, send the ride out again to the
-   chauffeurs online, or cancel it (the desk's cancel shows the same fee terms the customer would see; no fee is due
-   when the customer was let down, so agree it with them). There is no way to give a ride to one named chauffeur yet.
+   chauffeurs online, offer it to a chauffeur you choose (Choose a chauffeur: who may take it, nearest first, with
+   their car; for a reservation also someone offline you have spoken to), or cancel it (the desk's cancel shows the
+   same fee terms the customer would see; no fee is due when the customer was let down, so agree it with them).
 3. **Chat > Waiting:** answer, then hand back to the concierge when done. Never promise a price in chat: the app's
    own quote is the price.
 4. **Partners:** review waiting documents; look at documents expiring in 30 days and remind the partner.

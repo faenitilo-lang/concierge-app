@@ -29,7 +29,8 @@ class SupportConfig {
 const dataCollected = <(String, String)>[
   ('Name, email address and phone number', 'to sign you in and so the chauffeur, partner or desk can reach you'),
   ('Pickup and drop-off places and times', 'to price, book and carry out your rides and bookings'),
-  ("A chauffeur's position while online", 'to offer nearby rides; it is not kept as a history'),
+  ("A chauffeur's position while online", 'to offer nearby rides and show a customer where their '
+      'chauffeur is; only the latest is kept, and it is removed once the chauffeur is offline and off a ride'),
   ('Bookings, prices, invoices and payments recorded', 'to provide the service and keep the records the law requires'),
   ('Documents a partner uploads (licences, insurance, checks)', 'to check a partner may work; seen only by the desk'),
   ('Your conversation with the concierge and the desk', 'to answer you; the AI concierge reads it to reply'),
