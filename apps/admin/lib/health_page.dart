@@ -9,9 +9,11 @@ const healthPage = <String, (int, String)>{
   'documents_waiting': (3, 'Partners'),
   'documents_expiring': (3, 'Partners'),
   'journeys_waiting': (4, 'Journeys'),
+  'journeys_crew': (4, 'Journeys'),
   'invoices_overdue': (5, 'Business'),
   'travel_waiting': (8, 'Travel'),
   'chats_waiting': (9, 'Chat'),
+  'ratings_waiting': (13, 'Ratings'),
 };
 
 /// The sentence at the top of the page. A job is only called running when the database said so.

@@ -2,6 +2,7 @@ import 'booking_check.dart';
 import 'category.dart';
 import 'money.dart';
 import 'quote.dart';
+import 'ratings.dart';
 import 'ride_status.dart';
 
 /// Reading what the database sends. Every reader is tolerant: a row it cannot trust is dropped (returns `null`)
@@ -97,8 +98,13 @@ class RideDetail {
   const RideDetail({required this.summary, required this.side, required this.lines, required this.cancelFee,
       required this.freeCancelMinutes, required this.events, this.chauffeurName, this.chauffeurLat, this.chauffeurLng,
       this.vehicle, this.customerFirstName, this.passengers = 1, this.bags = 0, this.km, this.minutes,
-      this.creditUsed = 0});
+      this.creditUsed = 0, this.rating, this.rateUntil});
   final RideSummary summary;
+
+  /// The customer's rating of this finished ride (the customer and the desk only), and until when they may still
+  /// rate it (null once rated, too late, or not finished).
+  final RideRating? rating;
+  final DateTime? rateUntil;
 
   /// customer, chauffeur, offered (a chauffeur looking at an offer) or admin.
   final String side;
@@ -117,6 +123,12 @@ class RideDetail {
   /// Wallet credit that paid part of this ride (the customer and the desk only). Given back if it is cancelled,
   /// less any cancellation fee.
   final Minor creditUsed;
+
+  /// The same ride once rated (as the database answers after `rate_ride`).
+  RideDetail rated(RideRating r) => RideDetail(summary: summary, side: side, lines: lines, cancelFee: cancelFee,
+      freeCancelMinutes: freeCancelMinutes, events: events, chauffeurName: chauffeurName, chauffeurLat: chauffeurLat,
+      chauffeurLng: chauffeurLng, vehicle: vehicle, customerFirstName: customerFirstName, passengers: passengers,
+      bags: bags, km: km, minutes: minutes, creditUsed: creditUsed, rating: r);
 
   static RideDetail? fromJson(Object? j) {
     if (j is! Map) return null;
@@ -156,6 +168,8 @@ class RideDetail {
       km: _dbl(j['km']),
       minutes: _int(j['minutes']),
       creditUsed: _int(j['credit_used_minor']) ?? 0,
+      rating: RideRating.fromJson(j['rating']),
+      rateUntil: _time(j['rate_until']),
     );
   }
 }

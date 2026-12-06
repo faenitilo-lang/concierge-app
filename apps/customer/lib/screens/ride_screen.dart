@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../app.dart';
 import 'addons_screens.dart';
 import 'ride_event_section.dart';
+import 'ride_rating_section.dart';
 
 /// One ride: where it stands, the chauffeur and car, the price, its add-ons, the history, and cancelling (fee shown
 /// first).
@@ -108,6 +109,7 @@ class _RideScreenState extends State<RideScreen> {
                     style: const TextStyle(color: Palette.muted)),
                 const SizedBox(height: 20),
                 _StatusCard(ride: r),
+                RideRatingSection(ride: r, reload: _load),
                 const SizedBox(height: 20),
                 const Eyebrow('Price'),
                 PriceLines(lines: r.lines, total: r.summary.total),

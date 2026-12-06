@@ -18,8 +18,10 @@ One call to the database (`admin_health()`, admins only, read only) that counts:
 | Waiting for the desk | Bespoke journey requests with no quote after a day | quote or close them in Journeys |
 | Waiting for the desk | Hotel and flight requests with no option after a day | send options or close them in Travel |
 | Waiting for the desk | Partner documents waiting for review | review them in Partners |
+| Waiting for the desk | Ratings of 3 stars or fewer that nobody has followed up | follow them up in Ratings |
 | Coming due | Approved documents that expire within 30 days | remind the partner to upload the renewal (an expired document takes them off work) |
 | Coming due | Business invoices past their due date | follow up the payment; mark it paid in Business |
+| Coming due | Booked journeys in the next 7 days with a car that has no chauffeur yet | choose a chauffeur for each car in Journeys |
 
 Each check with work waiting has a button to the page that handles it. The scheduled job checks allow a few minutes'
 grace, so a number above zero there is never "just a little late": a job has stopped.

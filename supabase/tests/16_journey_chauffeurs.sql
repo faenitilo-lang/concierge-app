@@ -132,6 +132,25 @@ begin
     jsonb_build_object('make', 'GMC', 'model', 'Yukon', 'colour', 'Black', 'plate', 'JRNY' || upper(right(sam::text, 2)),
                        'seats', 6))), 'the customer sees Sam and the car');
 
+  -- Health counts a booked journey of the coming week with a car still to give (Phase 14 adds the check).
+  perform t.as_user(adm);
+  perform t.eq((select (x ->> 'count')::int from jsonb_array_elements(public.admin_health()) x
+                where x ->> 'key' = 'journeys_crew'), 0, 'ten days away: not yet');
+  perform t.as_super();
+  update public.journey_requests set starts_at = now() + interval '3 days', ends_at = now() + interval '3 days 6 hours'
+  where id = j;
+  perform t.as_user(adm);
+  perform t.eq((select (x ->> 'count')::int from jsonb_array_elements(public.admin_health()) x
+                where x ->> 'key' = 'journeys_crew'), 1, 'one of two cars has a chauffeur');
+  perform t.as_super();
+  update public.journey_requests set vehicles = 1 where id = j;
+  perform t.as_user(adm);
+  perform t.eq((select (x ->> 'count')::int from jsonb_array_elements(public.admin_health()) x
+                where x ->> 'key' = 'journeys_crew'), 0, 'every car has one');
+  perform t.as_super();
+  update public.journey_requests set vehicles = 2, starts_at = now() + interval '10 days',
+    ends_at = now() + interval '10 days 6 hours' where id = j;
+
   -- A declined chauffeur may be asked again.
   perform t.as_user(adm);
   d2 := (public.admin_offer_journey(j, robin) ->> 'id')::uuid;

@@ -17,3 +17,4 @@ export 'src/addons.dart';
 export 'src/travel.dart';
 export 'src/chat.dart';
 export 'src/health.dart';
+export 'src/ratings.dart';

@@ -420,6 +420,29 @@ class SupabaseConciergeApi implements ConciergeApi {
       () => client.rpc('admin_withdraw_journey_driver', params: {'p_id': driverId, 'p_reason': reason}));
 
   @override
+  Future<bool> rateRide(String rideId, int stars, {String? comment}) => _call('save your rating', () async {
+        final r = await client.rpc('rate_ride', params: {'p_ride': rideId, 'p_stars': stars, 'p_comment': comment});
+        return r is Map && r['already'] == true;
+      });
+
+  @override
+  Future<RatingSummary> myRatingSummary() => _call('load your ratings', () async {
+        final s = RatingSummary.fromJson(await client.rpc('my_rating_summary'));
+        if (s == null) throw const ApiException('Could not load your ratings. Check your connection and try again.');
+        return s;
+      });
+
+  @override
+  Future<DeskRatings> adminRatings({bool waitingOnly = true}) => _call('load the ratings',
+      () async => DeskRatings.fromJson(await client.rpc('admin_ratings', params: {'p_waiting_only': waitingOnly})));
+
+  @override
+  Future<bool> followUpRating(String rideId, String note) => _call('save the follow-up', () async {
+        final r = await client.rpc('admin_follow_up_rating', params: {'p_ride': rideId, 'p_note': note});
+        return r is Map && r['already'] == true;
+      });
+
+  @override
   Future<List<JourneyOffer>> myJourneyOffers() =>
       _call('load your journeys', () async => JourneyOffer.listFrom(await client.rpc('my_journey_offers')));
 

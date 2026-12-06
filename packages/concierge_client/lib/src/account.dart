@@ -34,6 +34,8 @@ const dataCollected = <(String, String)>[
   ('Bookings, prices, invoices and payments recorded', 'to provide the service and keep the records the law requires'),
   ('Documents a partner uploads (licences, insurance, checks)', 'to check a partner may work; seen only by the desk'),
   ('Your conversation with the concierge and the desk', 'to answer you; the AI concierge reads it to reply'),
+  ('Ratings of finished rides, and their comments', 'to keep the service good; the desk reads them, a chauffeur sees '
+      "only their average once they have five, and a closed account's comments are removed"),
 ];
 
 /// Privacy, terms and help, for the Account page of either app.

@@ -188,6 +188,18 @@ abstract class ConciergeApi {
 
   /// The chauffeur accepts or declines (a reason is optional).
   Future<void> answerJourney(String offerId, bool accept, {String? reason});
+
+  /// The customer rates their finished ride; true when it was already rated exactly so.
+  Future<bool> rateRide(String rideId, int stars, {String? comment});
+
+  /// The signed-in chauffeur's own standing.
+  Future<RatingSummary> myRatingSummary();
+
+  /// The desk's ratings: the low ones nobody followed up, or all of them; with each chauffeur's standing.
+  Future<DeskRatings> adminRatings({bool waitingOnly = true});
+
+  /// The desk says what it did about a rating; true when it was already followed up.
+  Future<bool> followUpRating(String rideId, String note);
   Future<List<DeskAccount>> adminBusinessAccounts();
 
   /// status: active, rejected or suspended.

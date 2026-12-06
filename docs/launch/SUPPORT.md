@@ -25,6 +25,9 @@ How the CONCIERGE desk helps people, with the tools that exist today. Adjust the
 5. **Journeys** and **Travel:** quote or close requests older than a day. For each booked journey starting within a
    week, check every car has a chauffeur who accepted; ask someone else where one declined or has not answered.
 6. **Business:** follow up overdue invoices; record payments with their reference.
+7. **Ratings > To follow up:** for each rating of 3 stars or fewer, call or write to the customer, speak to the
+   chauffeur if needed, then Follow up with what was done. A chauffeur whose average falls is a conversation, not an
+   automatic rule: what average or number of low ratings ends a partnership is to confirm.
 
 ## Common requests
 
@@ -37,6 +40,8 @@ How the CONCIERGE desk helps people, with the tools that exist today. Adjust the
 | "Change my email" | They do it themselves: Your details (customer app: Account > Your details; Partner app: account menu > Your details). A confirmation link goes to the new address and one to the current address; the email changes once both are opened, and until then they sign in with the old one. If they no longer have the old mailbox, check it is really them, then change it in Supabase Authentication > Users. |
 | "Change my name or phone" | Your details, in either app. A partner's name that customers see is the one on their approved partner application: change `chauffeurs.display_name` at the desk if they ask. |
 | A chauffeur cannot take a journey after all | Take it back from them on the journey (Journeys > Take back, with why; they see it), then Choose a chauffeur for that car. The customer then sees the new name once they accept. |
+| "I want to change my rating" | A rating cannot be changed once sent (so a chauffeur's average cannot be pushed around). Note what they say in the follow-up; if the rating was clearly a mistake, it can be removed in the SQL editor (`delete from public.ride_ratings where ride_id = '<ride id>';`), noting why in the audit log. |
+| A chauffeur asks who gave them a low rating | The desk does not say. They see only their average and its spread, once they have 5 ratings; talk them through what customers raised without naming anyone. |
 | A partner's document was rejected | The rejection note is shown in the Partner app; they upload a new one. |
 | A chauffeur cannot go online | Their account, car or a document is not approved or has expired: Partners and Chauffeurs show which. |
 | A customer says the concierge said something wrong | The concierge cannot book or state prices; check the ride in Rides. Read the conversation in Chat > All. |

@@ -21,6 +21,9 @@ Last updated: [date].
 - **Documents a partner uploads** (licences, insurance, background checks, certificates), to check that a partner may
   work. Only our desk can open them, through links that last five minutes.
 - **Your conversation with the concierge and the desk**, to answer you.
+- **Ratings you give a finished ride**, and any comment, to keep the service good. Our desk reads them; a chauffeur
+  sees only their own average once they have five ratings, never who gave which. If you close your account, your
+  comments are removed (the stars stay in the chauffeur's average).
 
 We do not sell your information, use it for advertising, or track you across other apps and websites. The apps
 contain no advertising or analytics tools.

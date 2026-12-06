@@ -140,10 +140,14 @@ void main() {
   });
 
   test('the page links only checks the database has, and knows every kind it sends', () {
-    final sql = File('../../supabase/migrations/20261213100000_desk_health.sql').readAsStringSync();
+    final sql = [
+      for (final f in Directory('../../supabase/migrations').listSync().whereType<File>())
+        if (f.readAsStringSync().contains('function public.admin_health()')) f.readAsStringSync(),
+    ].join('\n');
     final keys = {for (final m in RegExp(r"'key', '(\w+)'").allMatches(sql)) m[1]!};
     final kinds = {for (final m in RegExp(r"'kind', '(\w+)'").allMatches(sql)) m[1]!};
-    expect(keys, hasLength(11));
+    expect(keys, hasLength(13));
+    expect((healthPage['ratings_waiting'], healthPage['journeys_crew']), ((13, 'Ratings'), (4, 'Journeys')));
     expect(keys.containsAll(healthPage.keys), isTrue, reason: '${healthPage.keys.toSet().difference(keys)}');
     expect(kinds, {for (final k in HealthKind.values) k.name});
   });

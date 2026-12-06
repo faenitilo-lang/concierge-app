@@ -12,6 +12,7 @@ import 'health_page.dart';
 import 'journeys_page.dart';
 import 'partners_page.dart';
 import 'rates_page.dart';
+import 'ratings_page.dart';
 import 'rides_page.dart';
 import 'travel_page.dart';
 import 'wallet_page.dart';
@@ -98,7 +99,12 @@ class _AdminShellState extends State<AdminShell> {
   @override
   Widget build(BuildContext context) => Scaffold(
         body: Row(children: [
-          NavigationRail(
+          // Fourteen pages do not fit a short window: the rail scrolls then.
+          LayoutBuilder(builder: (context, box) => SingleChildScrollView(
+            key: const Key('desk-rail'),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: box.maxHeight),
+              child: IntrinsicHeight(child: NavigationRail(
             selectedIndex: _tab,
             labelType: NavigationRailLabelType.all,
             leading: const Padding(padding: EdgeInsets.symmetric(vertical: 20), child: Text('DESK',
@@ -120,8 +126,10 @@ class _AdminShellState extends State<AdminShell> {
               NavigationRailDestination(icon: Icon(Icons.celebration_outlined), label: Text('Events')),
               NavigationRailDestination(icon: Icon(Icons.monitor_heart_outlined), label: Text('Health')),
               NavigationRailDestination(icon: Icon(Icons.person_off_outlined), label: Text('Accounts')),
+              NavigationRailDestination(icon: Icon(Icons.star_outline), label: Text('Ratings')),
             ],
-          ),
+          ))),
+          )),
           const VerticalDivider(width: 1),
           Expanded(child: switch (_tab) {
             0 => const RidesPage(),
@@ -136,7 +144,8 @@ class _AdminShellState extends State<AdminShell> {
             9 => const DeskChatsPage(),
             10 => const EventsPage(),
             11 => HealthPage(onOpen: (i) => setState(() => _tab = i)),
-            _ => const AccountsPage(),
+            12 => const AccountsPage(),
+            _ => const RatingsPage(),
           }),
         ]),
       );

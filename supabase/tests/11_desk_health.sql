@@ -31,10 +31,10 @@ begin
 
   perform t.as_user(adm);
   h := public.admin_health();
-  perform t.eq(jsonb_array_length(h), 11, 'eleven checks');
+  perform t.eq(jsonb_array_length(h), 13, 'thirteen checks');
   perform t.eq((select count(*) from jsonb_array_elements(h) x where (x ->> 'count')::int <> 0), 0::bigint, 'all clear');
   perform t.eq((select string_agg(x ->> 'kind', ',') from jsonb_array_elements(h) x),
-    'job,job,job,job,waiting,waiting,waiting,waiting,waiting,soon,soon', 'the kinds, jobs first');
+    'job,job,job,job,waiting,waiting,waiting,waiting,waiting,waiting,soon,soon,soon', 'the kinds, jobs first');
   perform t.eq(h -> 0 ->> 'label', 'Ride offers past their time and still open (dispatch_tick, every minute)', 'labelled');
 
   perform t.as_super();

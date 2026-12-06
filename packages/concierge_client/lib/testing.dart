@@ -587,6 +587,62 @@ class FakeApi implements ConciergeApi {
     row['status'] = want;
   }
 
+  /// Holds a rating or a follow-up until completed, to see what the screen does meanwhile.
+  Completer<void>? ratingGate;
+
+  @override
+  Future<bool> rateRide(String rideId, int stars, {String? comment}) async {
+    calls.add('rateRide $rideId $stars${comment == null ? '' : '|$comment'}');
+    await ratingGate?.future;
+    _maybeThrow();
+    final d = details[rideId];
+    if (d == null) throw const ApiException('This ride was not found.');
+    final old = d.rating;
+    if (old != null) {
+      if (old.stars == stars && old.comment == comment) return true;
+      throw const ApiException('You already rated this ride.');
+    }
+    details[rideId] = d.rated(RideRating(stars: stars, comment: comment, ratedAt: DateTime.utc(2026, 12, 5, 21)));
+    return false;
+  }
+
+  /// What `my_rating_summary` answers.
+  RatingSummary ratingSummary = const RatingSummary(count: 0, floor: 5);
+
+  @override
+  Future<RatingSummary> myRatingSummary() async {
+    calls.add('myRatingSummary');
+    _maybeThrow();
+    return ratingSummary;
+  }
+
+  /// What `admin_ratings` answers (all of them; waiting only keeps the low ones nobody followed up).
+  List<DeskRating> deskRatings = [];
+  List<ChauffeurStanding> standings = [];
+
+  @override
+  Future<DeskRatings> adminRatings({bool waitingOnly = true}) async {
+    calls.add('adminRatings $waitingOnly');
+    _maybeThrow();
+    return DeskRatings([for (final r in deskRatings) if (!waitingOnly || r.waiting) r], List.of(standings));
+  }
+
+  @override
+  Future<bool> followUpRating(String rideId, String note) async {
+    calls.add('followUpRating $rideId|$note');
+    await ratingGate?.future;
+    _maybeThrow();
+    final i = deskRatings.indexWhere((r) => r.rideId == rideId);
+    if (i < 0) throw const ApiException('This rating was not found.');
+    final r = deskRatings[i];
+    if (r.followedUpAt != null) return true;
+    if (note.trim().length < 3) throw const ApiException('Say what was done.');
+    deskRatings[i] = DeskRating(rideId: r.rideId, stars: r.stars, ratedAt: r.ratedAt, pickupAt: r.pickupAt,
+        pickup: r.pickup, dropoff: r.dropoff, category: r.category, comment: r.comment, customerName: r.customerName,
+        chauffeurName: r.chauffeurName, followedUpAt: DateTime.utc(2026, 12, 5, 22), followUpNote: note);
+    return false;
+  }
+
   @override
   Future<void> adminCompleteJourney(String journeyId) async {
     calls.add('adminCompleteJourney $journeyId');
@@ -2146,8 +2202,10 @@ RideSummary fakeRide({String id = 'ride-1', RideStatus status = RideStatus.accep
 
 /// A `ride_detail` answer.
 RideDetail fakeDetail({String id = 'ride-1', RideStatus status = RideStatus.accepted, String side = 'customer',
-        String? chauffeurName = 'Robin', Minor creditUsed = 0}) =>
+        String? chauffeurName = 'Robin', Minor creditUsed = 0, Map<String, Object?>? rating, String? rateUntil}) =>
     RideDetail.fromJson({
+      'rating': rating,
+      'rate_until': rateUntil,
       'id': id,
       'side': side,
       'status': status.db,

@@ -8,6 +8,7 @@ import 'drive_tab.dart';
 import 'hours_tab.dart';
 import 'journeys_tab.dart';
 import 'pickers.dart';
+import 'ratings_screen.dart';
 import 'services_tab.dart';
 import 'stays_tab.dart';
 
@@ -134,14 +135,17 @@ class _PartnerHomeState extends State<PartnerHome> {
             builder: (_) => switch (v) {
                   'help' => const HelpScreen(askHere: 'Contact the CONCIERGE desk.'),
                   'details' => const DetailsScreen(note: partnerNameNote),
+                  'ratings' => const RatingsScreen(),
                   _ => const CloseAccountScreen(),
                 }));
       },
-      itemBuilder: (_) => const [
-        PopupMenuItem(value: 'details', child: Text('Your details', key: Key('menu-details'))),
-        PopupMenuItem(value: 'help', child: Text('Privacy, terms and help', key: Key('menu-help'))),
-        PopupMenuItem(value: 'sign-out', child: Text('Sign out', key: Key('menu-sign-out'))),
-        PopupMenuItem(value: 'close', child: Text('Close my account', key: Key('menu-close'))),
+      itemBuilder: (_) => [
+        const PopupMenuItem(value: 'details', child: Text('Your details', key: Key('menu-details'))),
+        if (s?.isChauffeur ?? false)
+          const PopupMenuItem(value: 'ratings', child: Text('Your ratings', key: Key('menu-ratings'))),
+        const PopupMenuItem(value: 'help', child: Text('Privacy, terms and help', key: Key('menu-help'))),
+        const PopupMenuItem(value: 'sign-out', child: Text('Sign out', key: Key('menu-sign-out'))),
+        const PopupMenuItem(value: 'close', child: Text('Close my account', key: Key('menu-close'))),
       ],
     );
     if (s == null) {
