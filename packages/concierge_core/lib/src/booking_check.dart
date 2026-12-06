@@ -5,7 +5,7 @@ import 'money.dart';
 class BookingDraft {
   BookingDraft({this.mode = BookingMode.now, this.kind = BookingKind.trip, this.category = Category.standard,
       this.pickup, this.dropoff, this.pickupAt, this.hours, this.passengers = 1, this.bags = 0,
-      this.businessAccountId, this.creditMinor = 0});
+      this.businessAccountId, this.creditMinor = 0, this.note = ''});
   BookingMode mode;
   BookingKind kind;
   Category category;
@@ -21,6 +21,9 @@ class BookingDraft {
 
   /// Wallet credit the customer chose to put towards this ride (0: none). Never with a business account.
   Minor creditMinor;
+
+  /// For the chauffeur (optional): a flight number, the name for the sign, a child seat.
+  String note;
 }
 
 enum BookingMode { now, reserve }
@@ -40,11 +43,20 @@ class Place {
 const minHoursByCategory = {Category.blackSuv: 2, Category.executive: 2, Category.prestige: 3, Category.group: 3};
 const reserveNotice = Duration(minutes: 60);
 
+/// The same limit as the database.
+const rideNoteMax = 300;
+
+/// What is wrong with a note for the chauffeur; null when it may be sent.
+String? rideNoteProblem(String note) =>
+    note.trim().length > rideNoteMax ? 'The note can be up to 300 characters.' : null;
+
 /// What stops this booking, in the words shown to the customer. Empty: it may be sent for a price.
 List<String> bookingProblems(BookingDraft d, {DateTime? now}) {
   final out = <String>[];
   final c = d.category;
   if (d.pickup == null) out.add('Choose a pickup.');
+  final note = rideNoteProblem(d.note);
+  if (note != null) out.add(note);
   if (d.kind == BookingKind.trip && d.dropoff == null) out.add('Choose a destination.');
   if (d.kind == BookingKind.trip && d.pickup != null && d.dropoff != null && d.pickup!.address == d.dropoff!.address) {
     out.add('Pickup and destination are the same place.');

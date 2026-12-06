@@ -47,7 +47,9 @@ class _RidesPageState extends State<RidesPage> {
                   child: ListTile(
                     key: Key('ride-${r.id}'),
                     title: Text(r.title),
-                    subtitle: Text('${r.category.label} · ${TorontoTime.format(r.pickupAt)} · ${formatCad(r.amountDue)}'),
+                    subtitle: Text('${r.category.label} · ${TorontoTime.format(r.pickupAt)} · ${formatCad(r.amountDue)}'
+                        '${r.note == null ? '' : '\nGuest\'s note: ${r.note}'}'),
+                    isThreeLine: r.note != null,
                     trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                       StatusPill(r.status),
                       if (r.status == RideStatus.searching || r.status == RideStatus.noDriver || r.status == RideStatus.offered)

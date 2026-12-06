@@ -40,7 +40,8 @@ Future<void> tapKey(WidgetTester t, String key) async {
 }
 
 Future<void> help(WidgetTester t, SupportConfig s) async {
-  t.view.physicalSize = const Size(1170, 6000);
+  // Tall enough that the whole help list is built (it grows with each kind of data kept).
+  t.view.physicalSize = const Size(1170, 9000);
   t.view.devicePixelRatio = 3;
   addTearDown(t.view.reset);
   await t.pumpWidget(MaterialApp(home: HelpScreen(support: s)));

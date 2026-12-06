@@ -79,7 +79,8 @@ class FakeApi implements ConciergeApi {
   Future<({String rideId, bool already})> book(BookingDraft draft, String key, Minor expectedTotal) async {
     calls.add(
       'book $key $expectedTotal${draft.businessAccountId == null ? '' : ' on ${draft.businessAccountId}'}'
-      '${draft.creditMinor > 0 ? ' credit=${draft.creditMinor}' : ''}',
+      '${draft.creditMinor > 0 ? ' credit=${draft.creditMinor}' : ''}'
+      '${draft.note.trim().isEmpty ? '' : ' note=${draft.note.trim()}'}',
     );
     final e = bookError;
     if (e != null) {
@@ -640,6 +641,25 @@ class FakeApi implements ConciergeApi {
     deskRatings[i] = DeskRating(rideId: r.rideId, stars: r.stars, ratedAt: r.ratedAt, pickupAt: r.pickupAt,
         pickup: r.pickup, dropoff: r.dropoff, category: r.category, comment: r.comment, customerName: r.customerName,
         chauffeurName: r.chauffeurName, followedUpAt: DateTime.utc(2026, 12, 5, 22), followUpNote: note);
+    return false;
+  }
+
+  /// Holds a note change until completed.
+  Completer<void>? noteGate;
+
+  @override
+  Future<bool> setRideNote(String rideId, String? note) async {
+    calls.add('setRideNote $rideId|${note ?? ''}');
+    await noteGate?.future;
+    _maybeThrow();
+    final d = details[rideId];
+    if (d == null) throw const ApiException('This ride was not found.');
+    final problem = rideNoteProblem(note ?? '');
+    if (problem != null) throw ApiException(problem);
+    if (!noteChangeable(d.summary.status)) throw const ApiException('The note can be changed until the ride starts.');
+    final n = (note ?? '').trim().isEmpty ? null : note!.trim();
+    if (d.summary.note == n) return true;
+    details[rideId] = d.withNote(n);
     return false;
   }
 
@@ -2316,8 +2336,9 @@ Quote fakeQuote({Minor fare = 10000, List<String> errors = const []}) => Quote.f
 
 /// A ride row shaped like the `rides` table.
 RideSummary fakeRide({String id = 'ride-1', RideStatus status = RideStatus.accepted, DateTime? at, Minor total = 11300,
-        Minor? cancellationCharged}) =>
+        Minor? cancellationCharged, String? note}) =>
     RideSummary.fromRow({
+      'chauffeur_note': note,
       'id': id,
       'status': status.db,
       'category': 'black_suv',
@@ -2330,7 +2351,6 @@ RideSummary fakeRide({String id = 'ride-1', RideStatus status = RideStatus.accep
       'cancellation_charged_minor': cancellationCharged,
     })!;
 
-/// A `ride_detail` answer.
 /// A lost property report as the desk sees it (each side's screen reads only its own fields).
 LostItem fakeLost({String id = 'lost-1', String rideId = 'ride-1', String description = 'A black umbrella',
         LostStatus status = LostStatus.reported, String? chauffeurNote, String? deskNote, bool closed = false}) =>
@@ -2341,10 +2361,12 @@ LostItem fakeLost({String id = 'lost-1', String rideId = 'ride-1', String descri
         customerFirstName: 'Avery', customerName: 'Avery Lane', customerEmail: 'avery@example.test',
         customerPhone: '+14165550100', chauffeurPhone: '+14165550111');
 
+/// A `ride_detail` answer.
 RideDetail fakeDetail({String id = 'ride-1', RideStatus status = RideStatus.accepted, String side = 'customer',
         String? chauffeurName = 'Robin', Minor creditUsed = 0, Map<String, Object?>? rating, String? rateUntil,
-        String? lostUntil}) =>
+        String? lostUntil, String? note}) =>
     RideDetail.fromJson({
+      'chauffeur_note': note,
       'rating': rating,
       'rate_until': rateUntil,
       'lost_until': lostUntil,

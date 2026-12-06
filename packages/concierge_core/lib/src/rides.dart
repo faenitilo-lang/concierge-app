@@ -34,14 +34,22 @@ Map<String, Object?> draftToJson(BookingDraft d) => {
       'bags': d.bags,
       if (d.businessAccountId != null) 'business_account': d.businessAccountId,
       if (d.businessAccountId == null && d.creditMinor > 0) 'credit_minor': d.creditMinor,
+      if (d.note.trim().isNotEmpty) 'note': d.note.trim(),
     };
+
+/// Whether the customer may still change the note: until the ride starts.
+bool noteChangeable(RideStatus s) =>
+    !{RideStatus.inProgress, RideStatus.completed, RideStatus.cancelled, RideStatus.noDriver}.contains(s);
 
 /// One row of the `rides` table, for lists.
 class RideSummary {
   const RideSummary({required this.id, required this.status, required this.category, required this.hourly,
       required this.pickup, required this.dropoff, required this.pickupAt, required this.total, this.finalTotal,
-      this.cancellationCharged, this.hours});
+      this.cancellationCharged, this.hours, this.note});
   final String id;
+
+  /// The customer's note for the chauffeur (a flight number, the name for the sign, a child seat).
+  final String? note;
   final RideStatus status;
   final Category category;
   final bool hourly;
@@ -60,6 +68,11 @@ class RideSummary {
         _ => total,
       };
 
+  /// The same ride with another note (as the database answers after `set_ride_note`).
+  RideSummary withNote(String? n) => RideSummary(id: id, status: status, category: category, hourly: hourly,
+      pickup: pickup, dropoff: dropoff, pickupAt: pickupAt, total: total, finalTotal: finalTotal,
+      cancellationCharged: cancellationCharged, hours: hours, note: n);
+
   String get title => hourly ? '${category.label} · ${hours ?? '?'} h from ${pickup.label}' : '${pickup.label} → ${dropoff?.label ?? ''}';
 
   static RideSummary? fromRow(Object? j) {
@@ -73,7 +86,8 @@ class RideSummary {
     if (!hourly && dropoff == null) return null;
     return RideSummary(id: id, status: status, category: category, hourly: hourly, pickup: pickup, dropoff: dropoff,
         pickupAt: at, total: total, finalTotal: _int(j['final_total_minor']),
-        cancellationCharged: _int(j['cancellation_charged_minor']), hours: _int(j['hours']));
+        cancellationCharged: _int(j['cancellation_charged_minor']), hours: _int(j['hours']),
+        note: _str(j['chauffeur_note']));
   }
 
   static List<RideSummary> listFrom(Object? rows) =>
@@ -126,6 +140,13 @@ class RideDetail {
   /// Wallet credit that paid part of this ride (the customer and the desk only). Given back if it is cancelled,
   /// less any cancellation fee.
   final Minor creditUsed;
+
+  /// The same ride with another note for the chauffeur.
+  RideDetail withNote(String? n) => RideDetail(summary: summary.withNote(n), side: side, lines: lines,
+      cancelFee: cancelFee, freeCancelMinutes: freeCancelMinutes, events: events, chauffeurName: chauffeurName,
+      chauffeurLat: chauffeurLat, chauffeurLng: chauffeurLng, vehicle: vehicle, customerFirstName: customerFirstName,
+      passengers: passengers, bags: bags, km: km, minutes: minutes, creditUsed: creditUsed, rating: rating,
+      rateUntil: rateUntil, lostUntil: lostUntil);
 
   /// The same ride once rated (as the database answers after `rate_ride`).
   RideDetail rated(RideRating r) => RideDetail(summary: summary, side: side, lines: lines, cancelFee: cancelFee,

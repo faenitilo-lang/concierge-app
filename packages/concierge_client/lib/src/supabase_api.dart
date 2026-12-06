@@ -11,7 +11,8 @@ import 'package:uuid/uuid.dart';
 import 'api.dart';
 
 const _rideColumns =
-    'id,status,category,kind,mode,pickup,dropoff,hours,pickup_at,total_minor,final_total_minor,cancellation_charged_minor';
+    'id,status,category,kind,mode,pickup,dropoff,hours,pickup_at,total_minor,final_total_minor,cancellation_charged_minor,'
+    'chauffeur_note';
 
 /// Every call to the CONCIERGE database, as the signed-in person. The database checks who may do what.
 class SupabaseConciergeApi implements ConciergeApi {
@@ -439,6 +440,12 @@ class SupabaseConciergeApi implements ConciergeApi {
   @override
   Future<bool> followUpRating(String rideId, String note) => _call('save the follow-up', () async {
         final r = await client.rpc('admin_follow_up_rating', params: {'p_ride': rideId, 'p_note': note});
+        return r is Map && r['already'] == true;
+      });
+
+  @override
+  Future<bool> setRideNote(String rideId, String? note) => _call('save the note', () async {
+        final r = await client.rpc('set_ride_note', params: {'p_ride': rideId, 'p_note': note});
         return r is Map && r['already'] == true;
       });
 

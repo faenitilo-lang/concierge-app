@@ -104,6 +104,18 @@ class _DriveScreenState extends State<DriveScreen> {
             ListTile(leading: const Icon(Icons.place_outlined), title: Text(s.dropoff!.label), subtitle: Text(s.dropoff!.address)),
           if (s.hourly) ListTile(leading: const Icon(Icons.timer_outlined), title: Text('${s.hours} hours, by the hour')),
         ])),
+        if (s.note != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Card(
+              child: ListTile(
+                key: const Key('drive-note'),
+                leading: const Icon(Icons.sticky_note_2_outlined),
+                title: const Text('Guest\'s note'),
+                subtitle: Text(s.note!),
+              ),
+            ),
+          ),
         if (r.vehicle != null) Padding(padding: const EdgeInsets.only(top: 10),
             child: Text('Your car: ${r.vehicle!.line}', style: const TextStyle(color: Palette.muted))),
         const SizedBox(height: 20),

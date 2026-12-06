@@ -25,6 +25,7 @@ class BookScreen extends StatefulWidget {
 
 class _BookScreenState extends State<BookScreen> {
   late final BookingDraft _draft = widget.initial ?? BookingDraft();
+  late final TextEditingController _note = TextEditingController(text: _draft.note);
   Quote? _quote;
 
   /// One key per booking attempt: kept across retries of the same draft (so a lost answer never books twice),
@@ -47,6 +48,20 @@ class _BookScreenState extends State<BookScreen> {
       : 0;
 
   DateTime _now() => (widget.now ?? DateTime.now)();
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  /// The note does not change the price, so the price shown stays; it is another booking though (a new key), so a
+  /// retry never books the ride with the note it had before.
+  void _changeNote(String v) => setState(() {
+        _draft.note = v;
+        _error = null;
+        _key = const Uuid().v4();
+      });
 
   @override
   void didChangeDependencies() {
@@ -283,7 +298,20 @@ class _BookScreenState extends State<BookScreen> {
             ],
             onChanged: (v) => _change(() => d.businessAccountId = v),
           ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 12),
+        TextField(
+          key: const Key('ride-note'),
+          controller: _note,
+          maxLength: rideNoteMax,
+          minLines: 1,
+          maxLines: 3,
+          onChanged: _changeNote,
+          decoration: const InputDecoration(
+            labelText: 'Note for the chauffeur (optional)',
+            hintText: 'Flight number, name for the sign, child seat',
+          ),
+        ),
+        const SizedBox(height: 8),
         for (final p in _problems)
           Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(p, style: const TextStyle(color: Palette.danger))),
         if (_error != null)

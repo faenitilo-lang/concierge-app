@@ -7,6 +7,7 @@ import '../app.dart';
 import 'addons_screens.dart';
 import 'lost_property.dart';
 import 'ride_event_section.dart';
+import 'ride_note_section.dart';
 import 'ride_rating_section.dart';
 
 /// One ride: where it stands, the chauffeur and car, the price, its add-ons, the history, and cancelling (fee shown
@@ -110,6 +111,7 @@ class _RideScreenState extends State<RideScreen> {
                     style: const TextStyle(color: Palette.muted)),
                 const SizedBox(height: 20),
                 _StatusCard(ride: r),
+                RideNoteSection(ride: r, reload: _load),
                 RideRatingSection(ride: r, reload: _load),
                 RideLostSection(ride: r),
                 const SizedBox(height: 20),

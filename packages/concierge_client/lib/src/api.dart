@@ -201,6 +201,10 @@ abstract class ConciergeApi {
   /// The desk says what it did about a rating; true when it was already followed up.
   Future<bool> followUpRating(String rideId, String note);
 
+  /// The customer changes the note for the chauffeur until the ride starts (blank removes it); true when it was
+  /// already so.
+  Future<bool> setRideNote(String rideId, String? note);
+
   // Saved places. Saving the same name again moves that place; true when nothing changed.
   Future<MyPlaces> myPlaces();
   Future<bool> savePlace(String name, Place place);

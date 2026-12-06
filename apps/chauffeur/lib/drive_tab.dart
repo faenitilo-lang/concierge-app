@@ -256,6 +256,10 @@ class _OfferCard extends StatelessWidget {
             Text(r.title),
             const SizedBox(height: 4),
             Text('Pickup ${TorontoTime.format(r.pickupAt)}', style: const TextStyle(color: Palette.muted, fontSize: 13)),
+            if (r.note != null) ...[
+              const SizedBox(height: 6),
+              Text('Guest\'s note: ${r.note}', key: Key('offer-note-${offer.offer.id}')),
+            ],
             const SizedBox(height: 4),
             Text('Fare ${formatCad(r.total)} (before payment is connected, nothing is collected)',
                 style: const TextStyle(color: Palette.muted, fontSize: 12)),
